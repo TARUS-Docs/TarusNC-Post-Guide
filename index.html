@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TarusNC Post-Processor Development Guide</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', "Liberation Mono", "Courier New", 'monospace'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#fefce8',
+                            100: '#fef9c3',
+                            200: '#fef08a',
+                            300: '#fde047',
+                            400: '#facc15',
+                            500: '#FFCB05',
+                            600: '#00274C',
+                            700: '#001f3d',
+                            800: '#00182f',
+                            900: '#000f1f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        
+        /* Custom Technical Typography Classes (Clean Developer Docs Aesthetic — No Clunky Button Pills) */
+        .val {
+            color: #00274C;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            background-color: rgba(255, 203, 5, 0.14);
+            border-bottom: 2px solid #FFCB05;
+            padding: 0 0.25rem;
+            border-radius: 0.15rem;
+            font-size: inherit;
+            line-height: inherit;
+            display: inline;
+        }
+        .ui {
+            font-weight: 700;
+            color: #1e293b;
+        }
+        kbd {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #1e293b;
+            border-radius: 0.25rem;
+            padding: 0.05rem 0.4rem;
+            font-size: 0.8em;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
+            margin: 0 0.15rem;
+            display: inline-block;
+            line-height: 1.4;
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border-radius: 0.25rem;
+            border: 1px solid #fde047;
+            background-color: #fef9c3;
+            color: #00274C;
+            margin-bottom: 0.75rem;
+        }
+
+        /* Subtle, Executive Inline Code Styling (Flows Naturally in Prose & Tables) */
+        .editable-body code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 0.875em;
+            font-weight: 600;
+            color: #00274C;
+            background-color: rgba(0, 39, 76, 0.055);
+            border: none;
+            padding: 0.06rem 0.32rem;
+            border-radius: 0.25rem;
+            word-break: break-word;
+        }
+        .editable-body pre code {
+            font-size: inherit;
+            font-weight: 400;
+            color: inherit;
+            background-color: transparent;
+            border: none;
+            padding: 0;
+            border-radius: 0;
+            word-break: normal;
+            white-space: pre;
+            display: block;
+            line-height: 1.65;
+        }
+
+        /* Readable Callout Box Hierarchy (Info, Note, Warning) */
+        .callout-info {
+            background-color: #f4f7fa;
+            border: 1px solid #d8e2ec;
+            border-left: 4px solid #00274C;
+            border-radius: 0.75rem;
+            padding: 1rem 1.25rem;
+            color: #334155;
+            font-size: 0.925rem;
+            line-height: 1.65;
+        }
+        .callout-note {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #64748b;
+            border-radius: 0.75rem;
+            padding: 1rem 1.25rem;
+            color: #334155;
+            font-size: 0.925rem;
+            line-height: 1.65;
+        }
+        .callout-warn {
+            background-color: #fef2f2;
+            border: 1px solid #fecaca;
+            border-left: 4px solid #dc2626;
+            border-radius: 0.75rem;
+            padding: 1rem 1.25rem;
+            color: #450a0a;
+            font-size: 0.925rem;
+            line-height: 1.65;
+        }
+        .callout-label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.35rem;
+        }
+
+        /* Theme Accent Enhancements */
+        .nav-link.bg-primary-600 { border-left: 4px solid #FFCB05; }
+        .bg-primary-600.text-white.p-4.flex.items-center { border-bottom: 3px solid #FFCB05; }
+        .bg-primary-600.text-white.p-4.flex.items-center > span.text-3xl { color: #FFCB05 !important; opacity: 1 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+
+        /* Sidebar scrollbar & active chapter styling */
+        .sidebar-scroll::-webkit-scrollbar { width: 6px; }
+        .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+        .sidebar-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 20px; }
+        .chapter-link.active-chapter { color: #ffffff; font-weight: 700; }
+        
+        /* Tab transition */
+        .tab-content { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Editing Mode CSS */
+        .step-card { position: relative; scroll-margin-top: 84px; } 
+        body:not(.edit-mode) .injected-tool { display: none !important; }
+        body.edit-mode .step-card .card-header { padding-top: 2.75rem; }
+        body.edit-mode .step-card:not(.bg-white) { padding-top: 3rem; }
+        @media (min-width: 768px) {
+            body.edit-mode .step-card .card-header { padding-top: 1rem; padding-right: 19rem; }
+            body.edit-mode .step-card:not(.bg-white) { padding-top: 1.25rem; }
+        }
+        
+        body.edit-mode .step-card { border: 2px solid transparent; transition: box-shadow 0.2s, outline 0.2s; }
+        body.edit-mode .step-card:hover { box-shadow: 0 0 0 2px #fde047; }
+        body.edit-mode .step-card.is-editing { outline: 2px dashed #10b981; outline-offset: 4px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); z-index: 10; }
+        
+        [contenteditable="true"] { outline: none; border-radius: 4px; min-height: 1.5em; transition: all 0.2s; }
+        .editable-body[contenteditable="true"] { background-color: #f8fafc; box-shadow: inset 0 0 0 1px #cbd5e1; padding: 1rem; }
+        .editable-title[contenteditable="true"], .editable-num[contenteditable="true"] { background-color: rgba(255,255,255,0.15); padding: 0 0.5rem; }
+
+        /* Custom Checkbox for Field Guide Generator (Edit Mode Only) */
+        .field-guide-cb { appearance: none; background-color: #fff; margin: 0; font: inherit; color: currentColor; width: 1.15em; height: 1.15em; border: 1px solid #94a3b8; border-radius: 0.15em; display: grid; place-content: center; }
+        .field-guide-cb::before { content: ""; width: 0.65em; height: 0.65em; transform: scale(0); transition: 120ms transform ease-in-out; box-shadow: inset 1em 1em #FFCB05; background-color: #FFCB05; transform-origin: center; clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); }
+        .field-guide-cb:checked::before { transform: scale(1); }
+
+        /* Generated Lists inside Activity Log formatting */
+        .activity-cell ul { list-style-type: disc !important; padding-left: 1.25rem !important; margin-top: 0.5rem; margin-bottom: 0.5rem; }
+        .activity-cell ul li { margin-bottom: 0.35rem; }
+
+        /* Custom Blinking LEDs for Tables */
+        @keyframes custom-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+        .led-blink { animation: custom-blink 1s step-end infinite; }
+        .led-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+        .led-green { background-color: #22c55e; box-shadow: 0 0 6px #22c55e; }
+        .led-orange { background-color: #f97316; box-shadow: 0 0 6px #f97316; }
+        .led-red { background-color: #ef4444; box-shadow: 0 0 6px #ef4444; }
+        .led-blue { background-color: #3b82f6; box-shadow: 0 0 6px #3b82f6; }
+        .led-yellow { background-color: #eab308; box-shadow: 0 0 6px #eab308; }
+        .led-violet { background-color: #a855f7; box-shadow: 0 0 6px #a855f7; }
+        .led-white { background-color: #ffffff; border: 1.5px solid #94a3b8; box-shadow: 0 0 4px rgba(148,163,184,0.6); }
+        .led-off { background-color: #94a3b8; border: 1px solid #64748b; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* Technician-Optimized Crisp Image Rendering & Lightbox (No Subpixel Blur on Hover) */
+        main .tab-content img {
+            cursor: zoom-in;
+            display: block;
+            max-width: 100%;
+            height: auto;
+            margin-left: auto;
+            margin-right: auto;
+            background-color: #ffffff;
+            image-rendering: -webkit-optimize-contrast;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        main .tab-content img:hover {
+            border-color: #00274C;
+            box-shadow: 0 10px 25px -5px rgba(0, 39, 76, 0.18), 0 0 0 2px #FFCB05;
+        }
+        main .tab-content img.hero-banner-img {
+            width: 100%;
+            max-height: 380px;
+            object-fit: cover;
+            object-position: center;
+            background-color: #0f172a;
+            margin: 0;
+        }
+        #image-lightbox { cursor: zoom-out; }
+        #lightbox-img {
+            image-rendering: -webkit-optimize-contrast;
+            background-color: #ffffff;
+            transition: max-width 0.2s ease, max-height 0.2s ease;
+        }
+        #lightbox-img.zoomed-native {
+            max-width: none !important;
+            max-height: none !important;
+            width: auto;
+            height: auto;
+            cursor: zoom-out;
+        }
+
+        /* Table Polish for Mobile & Desktop Readability */
+        .editable-body table { border-collapse: collapse; width: 100%; }
+        .editable-body table th, .editable-body table td { vertical-align: top; }
+
+        /* Clean Print / PDF Output */
+        @media print {
+            body { height: auto !important; overflow: visible !important; display: block !important; background: #ffffff !important; }
+            #sidebar, #sidebarBackdrop, #format-toolbar, #image-lightbox, #app-dialog, #app-toast, .injected-tool, main > div.md\:hidden { display: none !important; }
+            main { height: auto !important; overflow: visible !important; background: #ffffff !important; }
+            .step-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+            main .tab-content img { break-inside: avoid; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex h-screen overflow-hidden relative">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900 bg-opacity-50 z-40 hidden md:hidden" onclick="toggleSidebar()"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="w-72 bg-slate-900 text-white flex-shrink-0 h-full flex flex-col shadow-xl z-50 fixed inset-y-0 left-0 transform -translate-x-full md:relative md:translate-x-0 transition-transform duration-300 ease-in-out">
+        <div class="p-6 bg-slate-950 border-b border-slate-800 flex justify-between items-start">
+            <div class="w-full pr-2">
+                <h1 class="text-xl font-black tracking-tight text-white leading-tight">
+                    TarusNC <span class="text-primary-500">Post Guide</span>
+                </h1>
+                <p class="text-xs text-slate-400 mt-1 font-medium">Post-Processor Development Manual</p>
+                <!-- Date Tracking Box -->
+                <div class="mt-4 bg-slate-800 border-l-4 border-l-primary-500 border-y border-r border-slate-700 rounded-r-lg p-3 shadow-md w-full">
+                    <div class="flex flex-col">
+                        <span class="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-1">Last Updated</span>
+                        <span id="doc-date" class="text-white font-mono font-bold text-sm">Feb 18, 2025</span>
+                    </div>
+                </div>
+            </div>
+            <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-white p-1 -mt-1 -mr-2" aria-label="Close Menu">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        
+        <nav class="flex-1 overflow-y-auto sidebar-scroll py-4 px-3 space-y-1" id="nav-menu">
+            <button onclick="switchTab('tab-lcmt')" class="nav-link w-full flex items-center px-4 py-3 text-sm font-semibold rounded-lg bg-primary-600 text-white shadow-md transition-all text-left">
+                <svg class="w-5 h-5 mr-3 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg> LCMT 5 AXIS
+            </button>
+            
+            <!-- Chapter Index for LCMT -->
+            <ul class="text-slate-400 text-xs space-y-2 pl-9 pr-2 py-2 mb-2 block" id="lcmt-chapters" data-tab-chapters="tab-lcmt">
+                <li><a href="#ch1" onclick="goToSection(event, 'tab-lcmt', 'ch1')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 1. Introduction</a></li>
+                <li><a href="#ch2" onclick="goToSection(event, 'tab-lcmt', 'ch2')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 2. Right Hand Rule (RHR)</a></li>
+                <li><a href="#ch3" onclick="goToSection(event, 'tab-lcmt', 'ch3')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 3. Core Logic &amp; Tolerances</a></li>
+                <li><a href="#ch4" onclick="goToSection(event, 'tab-lcmt', 'ch4')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 4. File Structure &amp; Formatting</a></li>
+                <li><a href="#ch5" onclick="goToSection(event, 'tab-lcmt', 'ch5')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 5. Kinematics &amp; Transformations</a></li>
+                <li><a href="#ch6" onclick="goToSection(event, 'tab-lcmt', 'ch6')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 6. Tooling &amp; Compensation Logic</a></li>
+                <li><a href="#ch7" onclick="goToSection(event, 'tab-lcmt', 'ch7')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 7. Supported G Codes</a></li>
+                <li><a href="#ch8" onclick="goToSection(event, 'tab-lcmt', 'ch8')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 8. Supported M Codes</a></li>
+                <li><a href="#ch9" onclick="goToSection(event, 'tab-lcmt', 'ch9')" class="chapter-link hover:text-white transition-colors flex items-center"><span class="w-1.5 h-1.5 bg-primary-500 rounded-full mr-2 flex-shrink-0"></span> 9. Example Programs</a></li>
+            </ul>
+            
+            <div class="my-3 border-t border-slate-700 mx-2"></div>
+            <button onclick="switchTab('tab-activity')" class="nav-link w-full flex items-center px-4 py-3 text-sm font-semibold rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-all text-left">
+                <svg class="w-5 h-5 mr-3 opacity-75 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg> Activity Log
+            </button>
+            <div class="my-3 border-t border-slate-700 mx-2"></div>
+            <button onclick="switchTab('tab-tutorial')" class="nav-link w-full flex items-center px-4 py-3 text-sm font-bold rounded-lg text-primary-300 hover:text-white hover:bg-slate-800 transition-all text-left border border-slate-700 bg-slate-950">
+                <svg class="w-5 h-5 mr-3 opacity-100 text-primary-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Editor Tutorial &amp; Help
+            </button>
+        </nav>
+        
+        <div class="p-4 border-t border-slate-800 space-y-3">
+            <button id="editModeToggle" onclick="toggleGlobalEditMode()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg flex justify-center items-center transition shadow text-sm">Enable Edit Mode</button>
+            <button id="downloadGuideBtn" onclick="downloadGuide()" class="w-full bg-primary-600 hover:bg-primary-500 text-white font-bold py-2 px-4 rounded-lg justify-center items-center transition shadow text-sm hidden">Save Master Guide</button>
+            <button id="exportFieldGuideBtn" onclick="exportFieldGuide()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-2 px-4 rounded-lg justify-center items-center transition shadow text-sm hidden">Export Custom Field Guide</button>
+        </div>
+    </aside>
+
+    <!-- Main Scrollable Content Area -->
+    <main class="flex-1 h-full overflow-y-auto bg-slate-50 relative scroll-smooth flex flex-col">
+        <!-- Mobile Header Bar -->
+        <div class="md:hidden bg-slate-900 text-white p-4 flex items-center shadow-md sticky top-0 z-30 flex-shrink-0">
+            <button onclick="toggleSidebar()" class="mr-4 text-slate-300 hover:text-white focus:outline-none p-1" aria-label="Open Menu">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+            <h1 class="text-lg font-black tracking-tight leading-tight truncate">TarusNC Post-Processor Guide</h1>
+        </div>
+
+        <div class="max-w-4xl w-full mx-auto py-6 px-4 md:py-10 md:px-8 pb-32">
+
+            <!-- ========================================================== -->
+            <!-- TAB 1: LCMT 5 AXIS PLATFORM (DEFAULT VIEW)                 -->
+            <!-- ========================================================== -->
+            <div id="tab-lcmt" class="tab-content active">
+                <span class="badge">Architecture</span>
+                <h2 class="text-3xl font-black text-slate-900 mb-8 tracking-tight">LCMT 5 AXIS Platform</h2>
+                
+                <div class="rounded-2xl overflow-hidden shadow-md mb-8 border border-slate-200 bg-slate-900">
+                    <img src="LCMT.jpg" alt="TARUS LCMT 5-Axis Machine Overview" class="hero-banner-img">
+                </div>
+
+                <div class="callout-info shadow-sm mb-8 step-card relative">
+                    <h4 class="font-bold text-primary-600 text-sm uppercase tracking-wider mb-1.5 flex items-center editable-title">
+                        <svg class="w-5 h-5 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Architecture Note
+                    </h4>
+                    <div class="text-sm text-slate-700 leading-relaxed editable-body">
+                        <p>This machine type supports <strong>continuous 5-axis motion</strong>, where the <code>X</code>, <code>Y</code>, <code>Z</code>, <code>A</code>, and <code>C</code> axes can all move simultaneously to maintain tool orientation to the part surface.</p>
+                    </div>
+                </div>
+
+                <!-- CARD 1: INTRODUCTION -->
+                <div id="ch1" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">1</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Introduction</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+                        <p>This guide provides specifications for developing a post-processor for the TarusNC control on a <strong>continuous 5-axis mill with a Fork-Style A/C Head</strong>. This information is based on the "3+2 &amp; 5-Axis Milling Overview" and "Right Hand Rule" sections of this guide.</p>
+
+                        <div class="callout-info">
+                            <span class="callout-label text-primary-600">Control Architecture — TarusNC &amp; Siemens Sinumerik One</span>
+                            <p class="m-0"><strong>TarusNC is an overlay built on top of the Siemens Sinumerik One CNC control.</strong> From a programming, G-code, and M-code perspective, TarusNC utilizes a <strong>blended approach</strong>: while the control accepts specific native Siemens Sinumerik codes (such as <code>TRAORI</code>, <code>TRAFOOF</code>, <code>G500</code>, <code>D0</code>, and <code>D1</code>, covered in Section 7), <strong>it does not use or support all standard Siemens codes</strong>. Post-processors must strictly adhere to the accepted codes and file formatting standards documented in this guide.</p>
+                        </div>
+                        
+                        <div class="callout-note">
+                            <span class="callout-label text-slate-600">Note</span>
+                            <p class="m-0">Developers must verify specific machine travel limits (e.g., max Z for safe retracts) for the target machine.</p>
+                        </div>
+
+                        <h4 class="font-bold text-slate-900 pt-2">Post-Processor Verification &amp; Reference Toolpaths</h4>
+                        <p>To streamline post-processor development and validation, proven reference <code>.NC</code> programs for 3-Axis, 3+2, and Continuous 5-Axis operations are already built directly into <a href="#ch9" onclick="goToSection(event, 'tab-lcmt', 'ch9')" class="font-bold text-primary-600 underline hover:text-primary-800">Section 9: Example Programs</a> of this guide.</p>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Proven <code>.NC</code> Program Templates:</strong> Use the verified G-code examples in Section 9—featuring our preferred <strong>Standard PCS</strong> format along with an optional <strong>MCS Safe-Positioning</strong> alternative—as your baseline structural reference when building and comparing post-processor output.</li>
+                            <li><strong>Customer Test Geometry:</strong> Any 3D CAD test model or sample part used for machine-side validation is coordinated directly between the customer and their CAM/post-processor developer.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- CARD 2: CARTESIAN "RIGHT HAND RULE" SYSTEM (UNIFIED SECTION) -->
+                <div id="ch2" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">2</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Cartesian "Right Hand Rule" System</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-5 leading-relaxed editable-body">
+                        <!-- Part 2.1: Cartesian Coordinate System -->
+                        <div class="space-y-3">
+                            <h4 class="font-bold text-slate-900 text-base">Cartesian Coordinate System</h4>
+                            <p>The direction an axis moves, and how all axes relate to each other on a machine tool is known as its “Cartesian Coordinate System”. On Tarus machines it is ALWAYS related to which way the cutter/spindle moves on the machine relative to the table or work piece.</p>
+                            <p>The “Rule” for this that Tarus machines use is called the “Right Hand Rule”.</p>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 items-center">
+                                <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                                    <img src="RHR1.jpg" alt="Cartesian Coordinate System 3D Planes (+X, +Y, +Z)" class="rounded-lg">
+                                </div>
+                                <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                                    <img src="RHR2.jpg" alt="Axis Direction using Right Hand Rule (+X, +Y, +Z)" class="rounded-lg">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Part 2.2: How to Use the "Right Hand Rule" -->
+                        <div class="space-y-3 pt-5 border-t border-slate-200">
+                            <h4 class="font-bold text-slate-900 text-base">How to Use the "Right Hand Rule"</h4>
+                            <p>Tarus follows the “Right Hand Rule” convention. To use the “Right Hand Rule” on a Tarus machine: Stand at the user control (or operator station), and while facing the machine, simply hold your hand out as shown in the picture below.</p>
+                            <ul class="list-disc pl-5 space-y-2">
+                                <li>Point the <strong>"+X finger"</strong> towards the <strong>+X</strong> machine direction.</li>
+                                <li>Point the <strong>"+Y finger"</strong> towards the <strong>+Y</strong> machine direction.</li>
+                                <li>The <strong>+Z</strong> axis direction (your <strong>"+Z"</strong> middle finger) will then be automatically given.</li>
+                            </ul>
+
+                            <div class="callout-note">
+                                <span class="callout-label text-slate-600">Note</span>
+                                <p class="m-0">If the machine has a rotary axis, its name (A, B or C axis) is defined using the same coordinate standard. The picture below can be used to determine which letter designation is used for each rotary axis.</p>
+                            </div>
+
+                            <ul class="list-disc pl-5 space-y-2">
+                                <li>X axis rotation = <strong>A axis</strong></li>
+                                <li>Y axis rotation = <strong>B axis</strong></li>
+                                <li>Z axis rotation = <strong>C axis</strong></li>
+                            </ul>
+
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="RHR3.jpg" alt="Right Hand Rule Linear (+X, +Y, +Z) and Rotary (+A, +B, +C) Axis Designations" class="rounded-lg max-w-2xl">
+                            </div>
+
+                            <h5 class="font-bold text-slate-900 pt-3">Rotary Axis Direction (+ / -)</h5>
+                            <p>The pictures below can be used to determine which way the PLUS (+) and MINUS (-) rotation direction is for the rotary axis.</p>
+
+                            <div class="callout-info">
+                                <span class="callout-label text-primary-600">Rule</span>
+                                <p class="m-0">The positive (+) rotation direction of the rotary axis is <strong>always clockwise when looking in the positive (+) direction of the “parent” axis</strong>.</p>
+                            </div>
+
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="RHR4.jpg" alt="Rotary Axis + Rotation Direction Right Hand Curl Rule" class="rounded-lg max-w-2xl">
+                            </div>
+                        </div>
+
+                        <!-- Part 2.3: A & C Axis Direction of Rotation -->
+                        <div class="space-y-3 pt-5 border-t border-slate-200">
+                            <h4 class="font-bold text-slate-900 text-base">A &amp; C Axis Direction of Rotation — "Standard Head" Configuration</h4>
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="RHR6.jpg" alt="A & C Axis +/- Rotation Direction for Standard Fork Head Configuration" class="rounded-lg max-w-lg">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CARD 3: CORE PROGRAMMING LOGIC & TOLERANCES -->
+                <div id="ch3" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">3</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Core Programming Logic &amp; Tolerances</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+                        <h4 class="font-bold text-slate-900">Continuous 5-Axis Milling Overview</h4>
+                        <p>This is different than "3+2" milling. When performing 5-axis machining, the <code>X</code>, <code>Y</code>, <code>Z</code>, <code>A</code>, and <code>C</code> axes are <strong>continuously</strong> moving, positioning the tool relative to the surface it is machining.</p>
+                        <p>This is an example of continuous 5-Axis milling:</p>
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm my-3">
+                            <img src="use-file-angles-1.gif" alt="Continuous 5-Axis Milling" class="rounded-lg max-w-md">
+                        </div>
+                        <div class="callout-note">
+                            <span class="callout-label text-slate-600">Note</span>
+                            <p class="m-0">Careful programming with extensive collision control capabilities must be used when creating these types of toolpaths.</p>
+                        </div>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Positioning Mode (Machine vs. Part)</h4>
+                        <p>The TarusNC control exclusively uses <code>G54</code> and <code>G500</code> to distinguish between Part and Machine coordinate positioning:</p>
+                        <ol class="list-decimal pl-5 space-y-3">
+                            <li><strong>Part Coordinate System (<code>G54</code>):</strong> This is the <strong>default mode for all G-code cutting programs</strong>. All <code>X</code>, <code>Y</code>, and <code>Z</code> coordinates in a standard <code>G00</code> or <code>G01</code> block are interpreted as absolute positions relative to the active work offset set by the operator.
+                                <div class="callout-note mt-2.5">
+                                    <span class="callout-label text-slate-600">Note</span>
+                                    <p class="m-0">Using different coordinate systems within TarusNC changes the part offsets, but those offsets are always applied to the <code>G54</code> coordinate system within the Sinumerik control.</p>
+                                </div>
+                            </li>
+                            <li><strong>Machine Coordinate System (<code>G500</code>):</strong> This selects the absolute machine coordinate position and ignores active work offsets. <code>G500</code> is used strictly for non-cutting safe pre/post-positioning moves (paired with <code>TRAFOOF</code> and <code>D0</code>) before restoring <code>TRAORI</code>, <code>G54</code>, and <code>D1</code>.</li>
+                        </ol>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Tool Length Compensation</h4>
+                        <p>The control automatically applies tool length compensation whenever <code>TRAORI</code> and <code>D1</code> are active. The length and radius values stored in the tool registry become active upon a tool change (<code>M06 T#</code>). When executing a safe Machine Coordinate System move (<code>G500</code>), <code>D0</code> is called alongside <code>TRAFOOF</code> to temporarily cancel tool length compensation, and <code>D1</code> is called with <code>TRAORI</code> and <code>G54</code> to restore it.</p>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Continuous 5-Axis Motion (TRAORI / RTCP)</h4>
+                        <p>This machine type supports full 5-Axis milling. The post-processor must output all 5 axes (<code>X, Y, Z, A, C</code>) and the feed rate (<code>F</code>) on the same <code>G01</code> block for all cutting moves. The <code>TRAORI</code> (RTCP) function is active during program execution and manages tool center point calculations automatically.</p>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Toolpath Tolerance Recommendations for TarusNC (1:1 Match)</h4>
+                        <p>The TarusNC control, designed for high-speed contouring, excels with finely detailed toolpaths. To maximize surface finish quality and smooth motion, <strong>CAM tolerances such as Chordal Deviation (Tolerance) must match 1:1 with the corresponding Tarus Cut Style Tolerance</strong> listed below:</p>
+
+                        <div class="overflow-x-auto my-4">
+                            <table class="min-w-full divide-y divide-slate-300 border border-slate-200 rounded-lg shadow-sm">
+                                <thead class="bg-primary-600 text-white">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider">Tarus Cut Style</th>
+                                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider">Chordal / Linear Tolerance (1:1 CAM Match)</th>
+                                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider">ORI Tolerance</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-slate-200 text-sm">
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-3 font-bold text-slate-900">Rough</td>
+                                        <td class="px-4 py-3"><span class="val">0.1000 mm</span> <span class="text-xs text-slate-500 ml-1">(0.0040 in)</span></td>
+                                        <td class="px-4 py-3"><span class="val">1.0000 mm</span></td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-3 font-bold text-slate-900">Semi</td>
+                                        <td class="px-4 py-3"><span class="val">0.0500 mm</span> <span class="text-xs text-slate-500 ml-1">(0.0020 in)</span></td>
+                                        <td class="px-4 py-3"><span class="val">0.5000 mm</span></td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50">
+                                        <td class="px-4 py-3 font-bold text-slate-900">Finish</td>
+                                        <td class="px-4 py-3"><span class="val">0.0100 mm</span> <span class="text-xs text-slate-500 ml-1">(0.0004 in)</span></td>
+                                        <td class="px-4 py-3"><span class="val">0.1000 mm</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Chordal Deviation (Tolerance):</strong> For final finish cuts, limit chordal deviation to a maximum of <span class="val">0.0100 millimeters</span> (<span class="val">0.0004 inches</span>) to match the Tarus Finish Cut Style 1:1. This tight tolerance ensures accurate reproduction of the intended surface.</li>
+                            <li><strong>Point Distribution (Point Density):</strong> On finish toolpaths, enable "insert extra points" or equivalent settings to maintain a maximum spacing of <span class="val">0.200 inches</span> (<span class="val">5 millimeters</span>) between points. This high point density provides smooth, continuous motion.</li>
+                            <li><strong>Implementation and Impact:</strong> Adjust CAD/CAM settings to generate toolpaths that meet these specifications. Using these recommendations will significantly improve surface finish quality. Failure to adhere to these tolerances and point density values can result in unsatisfactory surface quality and finish.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- CARD 4: FILE STRUCTURE & FORMATTING -->
+                <div id="ch4" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">4</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">File Structure &amp; Formatting</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+                        <h4 class="font-bold text-slate-900">TarusNC Post-Processing and File Structure</h4>
+                        <p>The TarusNC control is compatible with various CAD/CAM systems, utilizing standard ISO G-code programming. Toolpath programs can be saved with either a <code>.CNC</code> or <code>.NC</code> file extension.</p>
+
+                        <h4 class="font-bold text-slate-900 pt-3 border-t border-slate-200">Program Structure</h4>
+                        <ol class="list-decimal pl-5 space-y-3">
+                            <li><strong>Line Numbering:</strong>
+                                <ul class="list-disc pl-5 mt-1 space-y-1">
+                                    <li>Each executable line (non-comment) must begin with an uppercase <code>N</code> followed by a sequential number (e.g., <code>N0001</code>, <code>N0002</code>).</li>
+                                    <li>Number lines consecutively in increments of one, without gaps or "wrap-around" (do not restart numbering after <code>N9999</code>).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Code Format:</strong>
+                                <ul class="list-disc pl-5 mt-1 space-y-1">
+                                    <li>Following the <code>N</code> and sequence number, include the <code>G</code>, <code>M</code>, <code>T</code>, or <code>W</code> code, along with relevant operation numbers and parameters.</li>
+                                    <li>Place each <code>G</code> or <code>M</code> code on its own line. Do not combine multiple <code>G</code> or <code>M</code> codes on a single line.</li>
+                                    <li><code>G</code>, <code>M</code>, and <code>T</code> code numbers do not require a fixed length (e.g., <code>G1</code>, <code>G100</code> are both valid).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Program Termination:</strong> End the program with <code>M05</code> (spindle stop) followed by <code>M30</code> (program end).</li>
+                            <li><strong>Parameter Handling:</strong>
+                                <ul class="list-disc pl-5 mt-1 space-y-1">
+                                    <li><strong>Initial Values:</strong> All parameters default to zero.</li>
+                                    <li><strong>Modal Behavior:</strong> Parameters are modal, meaning they remain active until explicitly changed.</li>
+                                </ul>
+                            </li>
+                        </ol>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Modal Programming Considerations</h4>
+                        <p>While TarusNC supports modal G-code commands (where settings remain active until changed), explicit programming is strongly recommended for clarity and debugging:</p>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Explicit Parameter Specification:</strong> Include all relevant parameters for each G-code on every line. This eliminates ambiguity and simplifies troubleshooting.</li>
+                            <li><strong>Complete Line Definitions:</strong> Each line should contain the <code>N</code> line number, the G-code, and all necessary positional data (<code>X</code>, <code>Y</code>, <code>Z</code>, <code>A</code>, <code>C</code>, <code>F</code>, etc.). This makes the program self-explanatory and easier to analyze.</li>
+                        </ol>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Comment Handling</h4>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li>Comments can be initiated with a semicolon (<code>;</code>), asterisk (<code>*</code>), or left parenthesis (<code>(</code>).</li>
+                            <li>Parenthetical comments must be closed with a right parenthesis (<code>)</code>).</li>
+                            <li>Limit comment length to <span class="val">255 characters</span>.</li>
+                            <li>Comments following an <code>M01</code> (optional program stop) command will be displayed as a message, prompting user interaction to continue. This is useful for operator instructions or prompts.</li>
+                        </ol>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Filename and Directory Requirements</h4>
+                        <p>The post-processor must be configured to output filenames and directories that adhere to the following rules:</p>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li>Spaces or punctuation are not permitted. Use dashes (<code>-</code>) if necessary (e.g., <code>my-new-file.nc</code>).</li>
+                            <li>Filenames must be concise and descriptive.</li>
+                            <li>Filenames must be <code>lowercase</code>.</li>
+                            <li>Version numbers or dates are not permitted in filenames.</li>
+                        </ol>
+
+                        <div class="callout-note mt-3">
+                            <span class="callout-label text-slate-600">Illegal Filename Characters (Must Not Be Used)</span>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 text-sm text-slate-700 pt-1">
+                                <div><code>#</code> (pound)</div>
+                                <div><code>&amp;</code> (ampersand)</div>
+                                <div><code>\</code> (back slash)</div>
+                                <div><code>/</code> (forward slash)</div>
+                                <div><code>*</code> (asterisk)</div>
+                                <div><code>?</code> (question mark)</div>
+                                <div>(blank spaces)</div>
+                                <div><code>$</code> (dollar sign)</div>
+                                <div><code>@</code> (at sign)</div>
+                                <div><code>+</code> (plus sign)</div>
+                                <div><code>|</code> (pipe)</div>
+                                <div>emojis</div>
+                                <div><code>%</code> (percent)</div>
+                                <div><code>{</code> (left curly)</div>
+                                <div><code>}</code> (right curly)</div>
+                                <div><code>&lt;</code> (left angle)</div>
+                                <div><code>&gt;</code> (right angle)</div>
+                                <div><code>!</code> (exclamation)</div>
+                                <div><code>'</code> (single quotes)</div>
+                                <div><code>"</code> (double quotes)</div>
+                                <div><code>:</code> (colon)</div>
+                                <div><code>`</code> (backtick)</div>
+                                <div><code>=</code> (equal sign)</div>
+                                <div>alt codes</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CARD 5: 5-AXIS KINEMATICS & TRANSFORMATIONS -->
+                <div id="ch5" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">5</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">5-Axis Kinematics &amp; Transformations (A/C Fork Head)</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+                        <p>The post-processor must output the <em>actual</em> <code>A</code> (tilt) and <code>C</code> (rotation) angles for this fork head configuration.</p>
+
+                        <div class="callout-note">
+                            <span class="callout-label text-slate-600">Right Hand Rule Reference</span>
+                            <p class="m-0">For full visual reference diagrams of linear axes, rotary axis designations (<code>A</code>, <code>B</code>, <code>C</code>), and Standard Fork Head rotation directions, see <a href="#ch2" onclick="goToSection(event, 'tab-lcmt', 'ch2')" class="font-bold text-primary-600 underline hover:text-primary-800">Section 2: Cartesian "Right Hand Rule" System</a>.</p>
+                        </div>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">Machine Kinematics &amp; Configuration</h4>
+                        <div class="callout-warn">
+                            <span class="callout-label text-red-700">Developer Note</span>
+                            <p class="m-0">The values in this section are <strong>examples only and must not be hard-coded</strong>. X, Y, and Z axis travel limits are frequently customized per machine. The CAM developer must verify all travel limits and kinematic values for the specific target machine.</p>
+                        </div>
+
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Axis Travel Limits (Hard Numbers — Example):</strong>
+                                <ul class="list-disc pl-5 mt-1 space-y-1">
+                                    <li><strong>X, Y, Z Min/Max:</strong> (e.g., <code>-1000mm / +1000mm</code>) — Always custom to the machine.</li>
+                                    <li><strong>A Min/Max (Tilt):</strong> (e.g., <code>-105° / +105°</code>) — Example only.</li>
+                                    <li><strong>C Min/Max (Rotation):</strong> (e.g., <code>-180° / +180°</code> or <code>0° / +360°</code>) — Determined by the physical hardware limits of the machine (casting, motors, or feedback devices).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Kinematic Chain (Pivot Lengths):</strong> Verify the following values from the machine-specific data sheet:
+                                <ul class="list-disc pl-5 mt-1 space-y-1">
+                                    <li><strong>A-Axis Pivot Point (from machine zero):</strong> <code>[X, Y, Z]</code></li>
+                                    <li><strong>C-Axis Pivot Point (from A-axis pivot):</strong> <code>[X, Y, Z]</code></li>
+                                    <li><strong>Spindle Gauge Line (from C-axis pivot):</strong> <code>[X, Y, Z]</code></li>
+                                </ul>
+                            </li>
+                            <li><strong>Rotary Axis Definitions:</strong>
+                                <ul class="list-disc pl-5 mt-1 space-y-1">
+                                    <li><strong>A-Axis:</strong> Rotation around the X-axis.</li>
+                                    <li><strong>C-Axis:</strong> Rotation around the Z-axis.</li>
+                                </ul>
+                            </li>
+                        </ol>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">TRAORI (RTCP — Rotation around Tool Center Point)</h4>
+                        <p>In the TarusNC control, <code>TRAORI</code> (Tool Rotary Axis Orientation) is always enabled. This constant activation allows for real-time compensation of machine inaccuracies, and maintains the validity of your defined tool, part, and head geometry parameters. If you use the <code>G500</code> command to move the machine to a safe “Machine” position, remember that <code>TRAORI</code> is temporarily deactivated. You must explicitly re-enable <code>TRAORI</code> following the <code>G500</code> command to restore the necessary compensation and parameter functionality.</p>
+
+                        <div class="callout-warn">
+                            <span class="callout-label text-red-700">Critical Requirement</span>
+                            <p class="m-0">You must have the Global Settings set to <strong>“Use File Angles”</strong> for automatic head movement to take place during toolpath execution.</p>
+                        </div>
+
+                        <p class="font-bold text-slate-900 pt-2">TRAORI / RTCP = ON</p>
+                        <p>This is how the machine will move with <code>TRAORI</code> active:</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center my-3">
+                            <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="rtcp 1st animation.gif" alt="RTCP ON Animation (TRAORI Active)" class="rounded-lg">
+                            </div>
+                            <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="rtcp1.jpeg" alt="RTCP ON Diagram (A-Axis 0 to -90 with Y and Z compensating)" class="rounded-lg">
+                            </div>
+                        </div>
+                        <p>“3+2” and continuous “5-axis” toolpaths created for 5-axis milling machines will automatically have the tool length and head rotations calculated by the CNC control during each move of an NC block, provided the program has the proper <code>A</code> and <code>C</code> axis defined from the CAD/CAM system and <strong>Global Settings &gt; Use File Angles = ON</strong>. There are no other external offsets or parameters needed to make the machine move in all 5 axes about the tool center when running a toolpath.</p>
+
+                        <div class="callout-info">
+                            <span class="callout-label text-primary-600">RTCP / Coordinate Output Clarification</span>
+                            <p class="m-0"><strong>Crucial Note for Developers:</strong> All G-code programs must be posted with the final coordinates for <code>X</code>, <code>Y</code>, <code>Z</code>, <code>A</code>, and <code>C</code> relative to the active Part Coordinate System (<code>G54</code>). The TarusNC / Sinumerik control's <code>TRAORI</code> (RTCP) function (enabled by "Use File Angles") automatically calculates head pivot kinematics and applies active tool length compensation.</p>
+                        </div>
+
+                        <h4 class="font-bold text-slate-900 pt-4 border-t border-slate-200">TRAFOOF</h4>
+                        <p>TarusNC programming utilizes <code>TRAFOOF</code>, <code>G500</code>, <code>D0</code>, and a safe position move within the Machine Coordinate System (MCS) as a safety action within the toolpath, deactivating transformations and frames. This sequence is standard for safety. If this safety sequence is used at the end of the toolpath, a recovery sequence is needed: <code>TRAORI</code>, <code>G54</code>, <code>D1</code>, <code>M05</code>, and <code>M30</code> to restore tool orientation, select the Part Coordinate System, recall tool data, stop the spindle, and terminate the program, respectively.</p>
+
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Purpose:</strong> To disable active transformations, like those used for 5-axis machining.</li>
+                            <li><strong>Function:</strong> Reverts the active coordinate system to the MCS.</li>
+                            <li><strong>Application:</strong> Used for safety before tool changes or to reset after complex movements.</li>
+                            <li><strong>Example:</strong> In 5-axis, <code>TRAFOOF</code> cancels the tool tip coordinate transformation, returning control to MCS-based movements.</li>
+                            <li><strong>Related Commands:</strong> Used with transformation commands like <code>TRAORI</code>.</li>
+                        </ol>
+
+                        <p class="font-bold text-slate-900 pt-2">TRAFOOF / RTCP = OFF</p>
+                        <p>This is how the machine will move with transformations disabled (e.g., when jogging in Machine mode):</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center my-3">
+                            <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="rtcp 2nd animation.gif" alt="RTCP OFF Animation (TRAFOOF Active)" class="rounded-lg">
+                            </div>
+                            <div class="bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                                <img src="rtcp2.jpeg" alt="RTCP OFF Diagram (A-Axis 0 to -90 with Y and Z stationary)" class="rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CARD 6: TOOLING & COMPENSATION LOGIC -->
+                <div id="ch6" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">6</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Tooling &amp; Compensation Logic</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+                        <h4 class="font-bold text-slate-900">Tool Length and Presetting Tools</h4>
+                        <p>At the CNC control, the operator must set up their <strong>Tool Selector</strong> settings for a particular cutter with <strong>AT LEAST</strong> the following parameters:</p>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Tool Length</strong> — To the Tip of Tool.</li>
+                            <li><strong>Corner Radius</strong> — The Corner Radius of the ballnose/bullnose cutter.</li>
+                        </ol>
+                        <p>These settings apply to ALL Ballnose and Bullnose cutters. Flat Endmill cutters do not need the "Corner Radius" parameter set (Corner Radius = <code>0</code>).</p>
+                        <p>There is NO Corner Radius parameter found in the Tool Manager for a <strong>Ballnose cutter</strong>. The CNC software allows for the <strong>radius</strong> of the ball automatically in the tool length parameter. A Flat Endmill will have a <strong>0 in the Corner Radius</strong> field if it has a sharp/square corner.</p>
+                        <p>Once the tool is installed in the spindle and the <strong>Tool Length</strong> has been calculated, the machine can be <strong>preset</strong> to the workpiece. For proper presetting technique see <strong>Ballnose Cutter Presetting</strong> for Ballnose type cutters, and <strong>Bullnose Cutter Presetting</strong> for Bullnose type of cutters. After presetting the tool is complete, the program can now be loaded into the CNC and <strong>executed</strong>.</p>
+
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm my-4">
+                            <img src="millingoverview5axis.jpeg" alt="Ballnose Cutter vs Bullnose Cutter Programming Logic" class="rounded-lg max-w-2xl">
+                        </div>
+
+                        <h4 class="font-bold text-slate-900 pt-2">Standard Cutter Programming &amp; Presetting Reference Points</h4>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li><strong>Ballnose Cutters:</strong> Programmed &amp; Preset to <span class="val">"Center of Ball"</span></li>
+                            <li><strong>Bullnose Cutters:</strong> Programmed &amp; Preset to <span class="val">"Center of Radius"</span></li>
+                            <li><strong>Flat Endmill Cutters:</strong> Programmed &amp; Preset to <span class="val">"Tip of Tool"</span></li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- CARD 7: SUPPORTED G CODES -->
+                <div id="ch7" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">7</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Supported G Codes</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-6 leading-relaxed editable-body">
+                        <div>
+                            <h4 class="font-bold text-slate-900 mb-3">7.1 — Accepted Siemens G-Codes</h4>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-slate-300 border border-slate-200 rounded-lg shadow-sm">
+                                    <thead class="bg-primary-600 text-white">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider w-36">Code</th>
+                                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider">Description &amp; Function</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-slate-200 text-sm">
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>TRAORI</code></td><td class="px-4 py-3">Enables RTCP, machine compensation, and tool data.</td></tr>
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>TRAFOOF</code></td><td class="px-4 py-3">Disables RTCP, machine compensation, and tool data.</td></tr>
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>G54</code></td><td class="px-4 py-3">Activates Work Coordinate System 1 (Part Coordinate System).</td></tr>
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>G500</code></td><td class="px-4 py-3">Activates Machine Coordinate System (MCS).</td></tr>
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>D0</code></td><td class="px-4 py-3">Deactivates tool length compensation.</td></tr>
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>D1</code></td><td class="px-4 py-3">Activates tool length compensation.</td></tr>
+                                        <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>G4 F(Time)</code></td><td class="px-4 py-3">Pauses execution (dwell) for the specified time.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="font-bold text-slate-900 mb-3">7.2 — Supported TarusNC / ISO G-Codes</h4>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-slate-300 border border-slate-200 rounded-lg shadow-sm">
+                                    <thead class="bg-primary-600 text-white">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider w-32">Code(s)</th>
+                                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider w-48">Description</th>
+                                            <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider">Parameters &amp; Notes</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-slate-200 text-sm">
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G00</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Point to Point Execute (Rapid)</td>
+                                            <td class="px-4 py-3"><code>X</code>, <code>Y</code>, <code>Z</code>, <code>A</code>, <code>B</code>, <code>C</code> (End Points)</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G01</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Point to Point Execute (Feedrate)</td>
+                                            <td class="px-4 py-3"><code>X</code>, <code>Y</code>, <code>Z</code>, <code>A</code>, <code>B</code>, <code>C</code> (End Points), <code>F</code> (Feedrate)</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G02</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Clockwise Circle</td>
+                                            <td class="px-4 py-3"><code>X</code>, <code>Y</code>, <code>Z</code> (End Points), <code>I</code>, <code>J</code> (Incremental Center), <code>F</code> (Feedrate)</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G03</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Counter-Clockwise Circle</td>
+                                            <td class="px-4 py-3"><code>X</code>, <code>Y</code>, <code>Z</code> (End Points), <code>I</code>, <code>J</code> (Incremental Center), <code>F</code> (Feedrate)</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G500</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Machine Coordinate System</td>
+                                            <td class="px-4 py-3">Selects absolute Machine Coordinate System (MCS).</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G54</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Part Coordinate System</td>
+                                            <td class="px-4 py-3">Selects Part Coordinate System (PCS). Using different coordinate systems within TarusNC changes the part offsets, but those offsets are always applied to the <code>G54</code> coordinate system within the Sinumerik control.</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G70</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Scale – Inch</td>
+                                            <td class="px-4 py-3">Sets program units to Inches.</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G71</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Scale – Millimeter</td>
+                                            <td class="px-4 py-3">Sets program units to Millimeters.</td>
+                                        </tr>
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-4 py-3 font-bold"><code>G621</code>–<code>G626</code></td>
+                                            <td class="px-4 py-3 font-semibold text-slate-900">Go To User Clearance Position</td>
+                                            <td class="px-4 py-3">
+                                                <code>G621</code> (X), <code>G622</code> (Y), <code>G623</code> (Z), <code>G624</code> (A), <code>G625</code> (B), <code>G626</code> (C).<br>
+                                                <code>F</code> – Feedrate (should be used with <code>G621</code>–<code>G626</code>).
+                                                <div class="callout-note mt-2.5">
+                                                    <span class="callout-label text-slate-600">Note</span>
+                                                    <p class="m-0">After any of these G-Codes it will clear the modal position of the respective axis.</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CARD 8: SUPPORTED M CODES -->
+                <div id="ch8" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">8</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Supported M Codes</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-slate-300 border border-slate-200 rounded-lg shadow-sm">
+                                <thead class="bg-primary-600 text-white">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider w-28">Code</th>
+                                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider w-56">Description</th>
+                                        <th class="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider">Parameters &amp; Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-slate-200 text-sm">
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M00</code></td><td class="px-4 py-3 font-semibold text-slate-900">Program Stop</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M01</code></td><td class="px-4 py-3 font-semibold text-slate-900">Optional Stop / Program Pause</td><td class="px-4 py-3">Displays comments after stop to the operator.</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M03</code></td><td class="px-4 py-3 font-semibold text-slate-900">Spindle On CW</td><td class="px-4 py-3"><code>S#</code> = RPM (e.g., <code>M03 S2387</code>)</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M04</code></td><td class="px-4 py-3 font-semibold text-slate-900">Spindle On CCW</td><td class="px-4 py-3"><code>S#</code> = RPM</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M05</code></td><td class="px-4 py-3 font-semibold text-slate-900">Spindle Off</td><td class="px-4 py-3">Required prior to <code>M30</code> at program end.</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M06</code></td><td class="px-4 py-3 font-semibold text-slate-900">Tool Change</td><td class="px-4 py-3"><code>T#</code> = Tool number in Tool Selector</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M07</code></td><td class="px-4 py-3 font-semibold text-slate-900">Air On</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M08</code></td><td class="px-4 py-3 font-semibold text-slate-900">Coolant On</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M09</code></td><td class="px-4 py-3 font-semibold text-slate-900">Air and Coolant Off</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M30</code></td><td class="px-4 py-3 font-semibold text-slate-900">Program End</td><td class="px-4 py-3">Terminates program execution (preceded by <code>M05</code>).</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M52</code></td><td class="px-4 py-3 font-semibold text-slate-900">Through Spindle Coolant On</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M53</code></td><td class="px-4 py-3 font-semibold text-slate-900">Through Spindle Coolant Off</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M104</code></td><td class="px-4 py-3 font-semibold text-slate-900">Tool Frame On</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M105</code></td><td class="px-4 py-3 font-semibold text-slate-900">Tool Frame Off (Part Frame On)</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M106</code></td><td class="px-4 py-3 font-semibold text-slate-900">Start Timer</td><td class="px-4 py-3">—</td></tr>
+                                    <tr class="hover:bg-slate-50"><td class="px-4 py-3 font-bold"><code>M107</code></td><td class="px-4 py-3 font-semibold text-slate-900">Wait for Timer</td><td class="px-4 py-3">—</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CARD 9: EXAMPLE PROGRAMS -->
+                <div id="ch9" class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <span class="text-3xl font-black mr-4 opacity-50 editable-num">9</span>
+                        <h3 class="text-lg font-bold editable-title flex-1">Example Programs</h3>
+                    </div>
+                    <div class="p-6 text-slate-700 space-y-4 leading-relaxed editable-body">
+
+                        <div class="callout-warn mb-6">
+                            <span class="callout-label text-red-700">Important for Developers — Implement Only One Method</span>
+                            <p class="m-0">Two distinct post-processor output styles are documented below (<strong>Part A</strong> and <strong>Part B</strong>). <strong>Only one method is needed</strong>—do not attempt to combine or build both into the same post-processor. Unless a customer specifically requests otherwise, always build to <strong>Part A (Standard PCS)</strong>, which is our preferred, most widely used, and most consistent format.</p>
+                        </div>
+
+                        <div class="callout-info mb-6">
+                            <span class="callout-label text-primary-600">Part A — Preferred Standard: Part Coordinate System (PCS) Approach</span>
+                            <p class="m-0"><strong>Recommended Default:</strong> Examples 9.1 through 9.3 represent our <strong>preferred and most widely used</strong> TarusNC post-processor output method. This approach maintains <code>TRAORI</code> directly within the <code>G54</code> Part Coordinate System and provides the cleanest, most consistent results across standard TarusNC installations.</p>
+                        </div>
+
+                        <!-- EXAMPLE 9.1 -->
+                        <h4 class="font-bold text-slate-900 text-base border-b border-slate-200 pb-1 mt-2">9.1 — 3-Axis Milling: Standard PCS (<code>TRAORI</code>, <code>G54</code>)</h4>
+                        <p class="text-sm">This example file provides a template for configuring your CAD/CAM postprocessor to generate accurate 3-axis toolpaths for a TarusNC control, specifically for toolpaths that maintain <code>TRAORI</code> (Tool Rotary Axis Orientation) within the Part Coordinate System (<code>G54</code>).</p>
+                        <div class="relative group mt-3 mb-8">
+                            <button onclick="copyCode(this)" class="absolute top-3 right-3 bg-slate-700 text-slate-300 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow-sm z-10">Copy</button>
+                            <pre class="bg-slate-900 text-primary-300 p-5 pt-12 sm:pt-5 sm:pr-20 rounded-xl overflow-x-auto text-sm font-mono border border-slate-800 shadow-inner"><code>N0001;TARUSNC PROCESSED
+N0002; ******** TOOL CHANGE *********
+N0003; T0007 40-201 FLAT CUTTER D20 - MANU: D=20 L=110 ANGLE=0
+N0004; TOOL LENGTH REFERENCE=TIP
+N0005G71
+N0006M6T7
+N0007M3S2387
+N0008 TRAORI
+N0009G54
+N0010G0X-132.0677Y-146.2150
+N0011G0X-132.0677Y-146.2150A0C0
+N0012G0X-132.0677Y-146.2150Z150
+N0013; ***** 1. TOOL PATH ******
+N0014; JOB COMMENT :
+N0015; LAYER NAME :
+N0016; WALL THICKNESS=0.00 OFFSET=0.00 OPERATION = MCONT TIP
+N0017; SILHOUETTE BLANK VERTICAL
+N0018G0X-132.0677Y-146.2150Z100A0C0
+N0019G1X-132.0677Y-146.2150Z100A0C0F6000
+N0020X-131.4785Y-145.5717Z100A0C0F6000
+N0021X-130.9475Y-144.8795Z100A0C0F6000
+N0022X-130.4789Y-144.1436Z100A0C0F6000
+N0023X-130.0762Y-143.3697Z100A0C0F6000
+N0024X-129.7425Y-142.5637Z100A0C0F6000
+N0025X39.7372Y-39.8724Z85.0922A0C0F6000
+N0026X39.7081Y-39.6907Z85.1322A0C0F6000
+N0027X39.6344Y-39.5236Z85.1778A0C0F6000
+N0028X39.5207Y-39.3815Z85.2263A0C0F6000
+N0029X38.4196Y-38.3231Z85.6354A0C0F6000
+N0030G0X42.4459Y-42.3494Z106.8858A0C0
+N0031X42.4459Y-42.3494Z150A0C0
+N0032M5
+N0033M30</code></pre>
+                        </div>
+
+                        <!-- EXAMPLE 9.2 -->
+                        <h4 class="font-bold text-slate-900 text-base border-b border-slate-200 pb-1 mt-6">9.2 — 3+2 Positional Milling: Standard PCS (<code>TRAORI</code>, <code>G54</code>)</h4>
+                        <p class="text-sm">This example file provides a template for configuring your CAD/CAM postprocessor to generate accurate 3+2 positional toolpaths for a TarusNC control, specifically for toolpaths that maintain <code>TRAORI</code> (Tool Rotary Axis Orientation) within the Part Coordinate System (<code>G54</code>).</p>
+                        <div class="relative group mt-3 mb-8">
+                            <button onclick="copyCode(this)" class="absolute top-3 right-3 bg-slate-700 text-slate-300 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow-sm z-10">Copy</button>
+                            <pre class="bg-slate-900 text-primary-300 p-5 pt-12 sm:pt-5 sm:pr-20 rounded-xl overflow-x-auto text-sm font-mono border border-slate-800 shadow-inner"><code>N0001;TARUSNC PROCESSED
+N0002; ******** TOOL CHANGE *********
+N0003; T0007 40-201 FLAT CUTTER D20 - MANU: D=20 L=110 ANGLE=0
+N0004; TOOL LENGTH REFERENCE=TIP
+N0005G71
+N0006M6T7
+N0007M3S2387
+N0008 TRAORI
+N0009G54
+N0010G0X-132.0677Y-146.2150Z150
+N0011X-132.0677Y-146.2150Z150A-45C0
+N0012X-132.0677Y-146.2150Z150A-45C0
+N0013; ***** 1. TOOL PATH ******
+N0014; JOB COMMENT :
+N0015; LAYER NAME :
+N0016; WALL THICKNESS=0.00 OFFSET=0.00 OPERATION = MCONT TIP
+N0017; SILHOUETTE BLANK VERTICAL
+N0018G0X-132.0677Y-146.2150Z100A-45C0
+N0019G1X-132.0677Y-146.2150Z100A-45C0F6000
+N0020X-131.4785Y-145.5717Z100A-45C0F6000
+N0021X-130.9475Y-144.8795Z100A-45C0F6000
+N0022X-130.4789Y-144.1436Z100A-45C0F6000
+N0023X-130.0762Y-143.3697Z100A-45C0F6000
+N0024X-129.7425Y-142.5637Z100A-45C0F5730
+N0025X39.7372Y-39.8724Z85.0922A-45C0F6000
+N0026X39.7081Y-39.6907Z85.1322A-45C0F6000
+N0027X39.6344Y-39.5236Z85.1778A-45C0F6000
+N0028X39.5207Y-39.3815Z85.2263A-45C0F6000
+N0029X38.4196Y-38.3231Z85.6354A-45C0F6000
+N0030G0X42.4459Y-42.3494Z106.8858A-45C0
+N0031X42.4459Y-42.3494Z150A-45C0
+N0032M5
+N0033M30</code></pre>
+                        </div>
+
+                        <!-- EXAMPLE 9.3 -->
+                        <h4 class="font-bold text-slate-900 text-base border-b border-slate-200 pb-1 mt-6">9.3 — Continuous 5-Axis Milling: Standard PCS (<code>TRAORI</code>, <code>G54</code>)</h4>
+                        <p class="text-sm">This example file provides a template for configuring your CAD/CAM postprocessor to generate accurate simultaneous 5-axis toolpaths for a TarusNC control, specifically for toolpaths that maintain <code>TRAORI</code> (Tool Rotary Axis Orientation) within the Part Coordinate System (<code>G54</code>).</p>
+                        <div class="relative group mt-3 mb-8">
+                            <button onclick="copyCode(this)" class="absolute top-3 right-3 bg-slate-700 text-slate-300 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow-sm z-10">Copy</button>
+                            <pre class="bg-slate-900 text-primary-300 p-5 pt-12 sm:pt-5 sm:pr-20 rounded-xl overflow-x-auto text-sm font-mono border border-slate-800 shadow-inner"><code>N0001;TARUSNC PROCESSED
+N0002; ******** TOOL CHANGE *********
+N0003; T0008 60-100 BALL CUTTER D10: D=10 L=75 ANGLE=0
+N0004; TOOL LENGTH REFERENCE=CENTER
+N0005G71
+N0006M6T8
+N0007M3S2387
+N0008 TRAORI
+N0009G54
+N0010; ***** 15. TOOL PATH ******
+N0011; JOB COMMENT : 5AX - SIMULTANEOUS FINE ROUGHING REAR
+N0012; LAYER NAME : 16 5AX - SIMULTANEOUS FINE ROUGHING REAR
+N0013; WALL THICKNESS=0.00 OFFSET=0.30 STEP=1.80 LACE CUT CENTER
+N0014G0X75.7170Y91.7204Z114.9383A-12.4856C-25.0144
+N0015X74.2884Y89.1971Z100.2212A-12.4856C-25.0144
+N0016G1X73.8122Y88.3561Z95.3155A-12.4856C-25.0144F3724
+N0017X74.6986Y88.6038Z94.9245A-12.4856C-25.0144F3724
+N0018X75.6365Y88.8654Z94.5410A-12.4478C-25.1415F3724
+N0019X76.5921Y89.1307Z94.2100A-12.3344C-25.5225F3724
+N0020X77.5623Y89.3989Z93.9324A-12.1455C-26.1574F3724
+N0021X78.5442Y89.6694Z93.7089A-11.8811C-27.0462F3724
+N0022X79.5343Y89.9413Z93.5400A-11.5410C-28.1888F3724
+N0023X-74.0950Y125.1899Z88.8888A-17.9047C-14.0920F3724
+N0024X-75.0831Y124.9479Z89.1233A-17.9288C-14.1802F3724
+N0025X-76.0627Y124.7235Z89.4090A-17.9461C-14.2432F3724
+N0026X-77.0313Y124.5172Z89.7451A-17.9564C-14.2810F3724
+N0027X-77.9861Y124.3297Z90.1306A-17.9599C-14.2936F3724
+N0028X-78.8905Y124.1597Z90.5221A-17.9599C-14.2936F3724
+N0029G0X-77.4243Y130.1080Z109.5606A-17.9599C-14.2936
+N0030X-77.4243Y130.1080Z150A-17.9599C-14.2936
+N0031M5
+N0032M30</code></pre>
+                        </div>
+
+                        <div class="border-t-2 border-dashed border-slate-300 pt-8 mt-10">
+                            <div class="callout-note mb-6">
+                                <span class="callout-label text-slate-700">Part B — Optional Alternative (Not Required): MCS Safe-Positioning Approach</span>
+                                <p class="mb-2"><strong>Optional Method — Ford Workflow Reference:</strong> Examples 9.4 through 9.6 illustrate an alternative pre/post-positioning style using <code>TRAFOOF</code>, <code>G500</code>, and <code>D0</code> to move within the Machine Coordinate System (MCS), followed by the <code>TRAORI</code>, <code>G54</code>, <code>D1</code> recovery sequence.</p>
+                                <p class="m-0"><strong>Please Note:</strong> This method is <strong>not required</strong>, nor is it a better or more correct option than Part A. It was specifically detailed to support a custom workflow requested by Ford and is included here solely as a reference option in case a customer explicitly requests MCS safe-positioning behavior. For standard deployments, use <strong>Part A</strong> above.</p>
+                            </div>
+                        </div>
+
+                        <!-- EXAMPLE 9.4 -->
+                        <h4 class="font-bold text-slate-900 text-base border-b border-slate-200 pb-1 mt-6">9.4 — 3-Axis Milling: Optional MCS Safe Position (<code>TRAFOOF</code>, <code>G500</code>, <code>D0</code>)</h4>
+                        <p class="text-sm">This optional template configures a CAD/CAM postprocessor for TarusNC controls, demonstrating 3-axis milling with safe machine pre/post-positioning within the MCS. The procedure uses <code>TRAFOOF</code>, <code>G500</code>, and <code>D0</code> to disable TRAORI, select the MCS, and cancel tool length compensation, respectively. A safe MCS position move follows. The recovery sequence (<code>TRAORI</code>, <code>G54</code>, <code>D1</code>, <code>M03</code>/<code>M05</code>, <code>M30</code>) is consistent across operation transitions and program completion.</p>
+                        <div class="relative group mt-3 mb-8">
+                            <button onclick="copyCode(this)" class="absolute top-3 right-3 bg-slate-700 text-slate-300 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow-sm z-10">Copy</button>
+                            <pre class="bg-slate-900 text-primary-300 p-5 pt-12 sm:pt-5 sm:pr-20 rounded-xl overflow-x-auto text-sm font-mono border border-slate-800 shadow-inner"><code>N0001;TARUSNC PROCESSED
+N0002; PP-NAME: SINUMERIK 1 PP FILE: D:\ACCEPTANCE5006.NC
+N0003G71
+N0004 TRAFOOF
+N0005G500
+N0006 D0
+N0007G0Z-10
+N0008G0Z-10A0C0
+N0009; ******* TOOL CHANGE *********
+N0010; T0007 40-201 FLAT CUTTER D20 TOOL LENGTH REFERENCE=TIP
+N0011M0
+N0012M6T7
+N0013 D0
+N0014G0Z-10
+N0015G0Z-10
+N0016M3S2387
+N0017 TRAORI
+N0018G54
+N0019 D1
+N0020G0X-132.0677Y-146.2150
+N0021G0X-132.0677Y-146.2150
+N0022G0X-132.0677Y-146.2150Z150
+N0023; ***** 1. TOOL PATH ******
+N0024G0X-132.0677Y-146.2150Z100A0C0
+N0025G1X-132.0677Y-146.2150Z100A0C0F6000
+N0026X-131.4785Y-145.5717Z100A0C0F6000
+N0027X-145.5691Y-131.4857Z100A0C0F6000
+N0028X-146.2122Y-132.0752Z100A0C0F6000
+N0029G0X-146.2122Y-132.0752Z150A0C0
+N0030 TRAFOOF
+N0031G500
+N0032 D0
+N0033G0Z-10F6000
+N0034G0Z-10
+N0035 TRAORI
+N0036G54
+N0037 D1
+N0038M5
+N0039M30</code></pre>
+                        </div>
+
+                        <!-- EXAMPLE 9.5 -->
+                        <h4 class="font-bold text-slate-900 text-base border-b border-slate-200 pb-1 mt-6">9.5 — 3+2 Positional Milling: Optional MCS Safe Position (<code>TRAFOOF</code>, <code>G500</code>, <code>D0</code>)</h4>
+                        <p class="text-sm">This optional template configures a CAD/CAM postprocessor for TarusNC controls, demonstrating 3+2 positional milling with safe machine pre/post-positioning within the MCS. The procedure uses <code>TRAFOOF</code>, <code>G500</code>, and <code>D0</code> to disable TRAORI, select the MCS, and cancel tool length compensation, respectively. A safe MCS position move follows. The recovery sequence (<code>TRAORI</code>, <code>G54</code>, <code>D1</code>, <code>M03</code>/<code>M05</code>, <code>M30</code>) is consistent across operation transitions and program completion.</p>
+                        <div class="relative group mt-3 mb-8">
+                            <button onclick="copyCode(this)" class="absolute top-3 right-3 bg-slate-700 text-slate-300 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow-sm z-10">Copy</button>
+                            <pre class="bg-slate-900 text-primary-300 p-5 pt-12 sm:pt-5 sm:pr-20 rounded-xl overflow-x-auto text-sm font-mono border border-slate-800 shadow-inner"><code>N0001;TARUSNC PROCESSED
+N0002; PP-NAME: SINUMERIK 1 PP FILE: D:\ACCEPTANCE5006.NC
+N0003G71
+N0004 TRAFOOF
+N0005G500
+N0006 D0
+N0007G0Z-10
+N0008G0Z-10A0C0
+N0009; ******* TOOL CHANGE *********
+N0010; T0007 40-201 FLAT CUTTER D20 TOOL LENGTH REFERENCE=TIP
+N0011M0
+N0012M6T7
+N0013 D0
+N0014G0Z-10
+N0015G0Z-10A-45
+N0016M3S2387
+N0017 TRAORI
+N0018G54
+N0019 D1
+N0020G0X-132.0677Y-146.2150
+N0021G0X-132.0677Y-146.2150
+N0022G0X-132.0677Y-146.2150Z150
+N0023; ***** 1. TOOL PATH ******
+N0024G0X-132.0677Y-146.2150Z100A-45C0
+N0025G1X-132.0677Y-146.2150Z100A-45C0F6000
+N0026X-131.4785Y-145.5717Z100A-45C0F6000
+N0027X-145.5691Y-131.4857Z100A-45C0F6000
+N0028X-146.2122Y-132.0752Z100A-45C0F6000
+N0029G0X-146.2122Y-132.0752Z150A-45C0
+N0030 TRAFOOF
+N0031G500
+N0032 D0
+N0033G0Z-10F6000
+N0034G0Z-10A0
+N0035 TRAORI
+N0036G54
+N0037 D1
+N0038M5
+N0039M30</code></pre>
+                        </div>
+
+                        <!-- EXAMPLE 9.6 -->
+                        <h4 class="font-bold text-slate-900 text-base border-b border-slate-200 pb-1 mt-6">9.6 — Continuous 5-Axis Milling: Optional MCS Safe Position (<code>TRAFOOF</code>, <code>G500</code>, <code>D0</code>)</h4>
+                        <p class="text-sm">This optional template configures a CAD/CAM postprocessor for TarusNC controls, demonstrating simultaneous 5-axis milling with safe machine pre/post-positioning within the MCS. The procedure uses <code>TRAFOOF</code>, <code>G500</code>, and <code>D0</code> to disable TRAORI, select the MCS, and cancel tool length compensation, respectively. A safe MCS position move follows. The recovery sequence (<code>TRAORI</code>, <code>G54</code>, <code>D1</code>, <code>M03</code>/<code>M05</code>, <code>M30</code>) is consistent across operation transitions and program completion.</p>
+                        <div class="relative group mt-3 mb-4">
+                            <button onclick="copyCode(this)" class="absolute top-3 right-3 bg-slate-700 text-slate-300 hover:text-white px-3 py-1 rounded text-xs font-bold transition shadow-sm z-10">Copy</button>
+                            <pre class="bg-slate-900 text-primary-300 p-5 pt-12 sm:pt-5 sm:pr-20 rounded-xl overflow-x-auto text-sm font-mono border border-slate-800 shadow-inner"><code>N0001;TARUSNC PROCESSED
+N0002; PP-NAME: SINUMERIK 1 PP FILE: D:\ACCEPTANCE5006.NC
+N0003G71
+N0004 TRAFOOF
+N0005G500
+N0006 D0
+N0007G0Z-10
+N0008G0Z-10A-12.4856C-25.0144
+N0009 TRAORI
+N0010G54
+N0011 D1
+N0012G0X75.7170Y91.7204
+N0013G0X75.7170Y91.7204
+N0014G0X75.7170Y91.7204Z157.7559
+N0015; ***** 15. TOOL PATH ******
+N0016G0X75.7170Y91.7204Z114.9383A-12.4856C-25.0144
+N0017X74.2884Y89.1971Z100.2212A-12.4856C-25.0144
+N0018G1X73.8122Y88.3561Z95.3155A-12.4856C-25.0144F6000
+N0019X74.6986Y88.6038Z94.9245A-12.4856C-25.0144F6000
+N0020X75.6365Y88.8654Z94.5410A-12.4478C-25.1415F6000
+N0021X76.5921Y89.1307Z94.2100A-12.3344C-25.5225F6000
+N0022X77.5623Y89.3989Z93.9324A-12.1455C-26.1574F6000
+N0023X-76.0627Y124.7235Z89.4090A-17.9461C-14.2432F6000
+N0024X-77.0313Y124.5172Z89.7451A-17.9564C-14.2810F6000
+N0025X-77.9861Y124.3297Z90.1306A-17.9599C-14.2936F6000
+N0026X-78.8905Y124.1597Z90.5221A-17.9599C-14.2936F6000
+N0027G0X-77.4243Y130.1080Z109.5606A-17.9599C-14.2936
+N0028X-77.4243Y130.1080Z157.0704A-17.9599C-14.2936
+N0029 TRAFOOF
+N0030G500
+N0031 D0
+N0032G0Z-10F6000
+N0033G0Z-10A0C0
+N0034 TRAORI
+N0035G54
+N0036 D1
+N0037M5
+N0038M30</code></pre>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================================== -->
+            <!-- TAB 2: ACTIVITY LOG (MANDATORY)                            -->
+            <!-- ========================================================== -->
+            <div id="tab-activity" class="tab-content">
+                <span class="badge">Records</span>
+                <h2 class="text-3xl font-black text-slate-900 mb-8 tracking-tight">Activity &amp; Revision Log</h2>
+                <div class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 relative">
+                    <div class="bg-primary-600 text-white p-4 flex items-center card-header">
+                        <svg class="w-6 h-6 mr-3 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <h3 class="text-lg font-bold flex-1">Document History</h3>
+                        <button onclick="unlockActivityLog()" class="injected-tool text-xs bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full shadow border border-white/30 font-bold transition ml-2">Admin Edit</button>
+                    </div>
+                    <div class="p-0 text-slate-600 text-sm">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200">
+                                        <th class="px-6 py-3 text-xs uppercase font-bold text-slate-500 w-28">Date</th>
+                                        <th class="px-6 py-3 text-xs uppercase font-bold text-slate-500 w-32">Editor</th>
+                                        <th class="px-6 py-3 text-xs uppercase font-bold text-slate-500 w-auto">Changes Made</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="activity-table-body" class="divide-y divide-slate-100">
+                                    <tr class="hover:bg-slate-50 transition-colors align-top">
+                                        <td class="px-6 py-4 font-mono text-xs whitespace-nowrap pt-5">Feb 18, 2025</td>
+                                        <td class="px-6 py-4 font-bold text-primary-700 pt-5">Admin</td>
+                                        <td class="px-6 py-4 activity-cell pt-5">
+                                            <ul class="space-y-2">
+                                                <li><strong>Consolidated LCMT 5 AXIS Guide Flow:</strong> Merged the Cartesian "Right Hand Rule" System into Section 2 directly following the Introduction so developers follow a single, continuous technical reference.</li>
+                                                <li><strong>Typography &amp; Readability Polish:</strong> Upgraded all Info, Note, and Warning callout boxes for clean readability, replaced pill-style inline tags with refined developer-doc typography, and removed redundant captions beneath diagrams and animations.</li>
+                                                <li><strong>Crisp Image Lightbox &amp; Example Verification:</strong> Verified all 6 Example Programs (9.1–9.6) and upgraded click-to-expand image viewing with a 100% Native Resolution zoom toggle.</li>
+                                            </ul>
+                                        </td>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50 transition-colors align-top">
+                                        <td class="px-6 py-4 font-mono text-xs whitespace-nowrap pt-5">Jan 14, 2025</td>
+                                        <td class="px-6 py-4 font-bold text-primary-700 pt-5">Admin</td>
+                                        <td class="px-6 py-4 activity-cell pt-5">
+                                            <ul class="space-y-2">
+                                                <li>Published TarusNC Post-Processor Development Guide for LCMT 5-Axis (Siemens Sinumerik One overlay) in the unified TARUS documentation shell.</li>
+                                                <li>Added 1:1 CAM-to-Tarus Cut Style &amp; ORI Tolerance table, G/M code tables, and six verified 3-Axis, 3+2, and 5-Axis reference programs.</li>
+                                            </ul>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="promptAdminActivity()" class="injected-tool w-full py-4 border-2 border-dashed border-primary-300 text-primary-600 rounded-2xl hover:bg-primary-50 transition font-bold flex justify-center items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg> Add Activity Entry
+                </button>
+            </div>
+
+            <!-- ========================================================== -->
+            <!-- TAB 4: EDITOR TUTORIAL & HELP (MANDATORY)                  -->
+            <!-- ========================================================== -->
+            <div id="tab-tutorial" class="tab-content">
+                <span class="badge">Help</span>
+                <h2 class="text-3xl font-black text-slate-900 mb-8 tracking-tight">Editor Tutorial &amp; Manual</h2>
+                <div class="bg-white rounded-2xl shadow-md overflow-hidden mb-6">
+                    <div class="bg-slate-800 text-white p-4 flex items-center card-header"><h3 class="text-lg font-bold">How to Edit the Master Guide</h3></div>
+                    <div class="p-6 text-slate-600 space-y-4">
+                        <ol class="list-decimal pl-5 space-y-3">
+                            <li><strong>Turn on Edit Mode:</strong> Click the <span class="ui">Enable Edit Mode</span> button in the bottom left corner of the sidebar.</li>
+                            <li><strong>Modify an Existing Step:</strong> Hover over any card, click <span class="ui bg-blue-600 text-white px-2 py-1 rounded shadow">Edit</span> to begin typing. Click <span class="ui bg-green-600 text-white px-2 py-1 rounded shadow">Save</span> when done.</li>
+                            <li><strong>Manage List Items:</strong> Click inside any list step. Use the floating formatting toolbar to <strong>+ Step</strong>, <strong>Move &uarr;/&darr;</strong>, or <strong>Delete</strong> that specific line instantly!</li>
+                            <li><strong>Log Your Activity:</strong> Navigate to the <span class="ui">Activity Log</span> tab, click "Admin Edit" (Password: Passme12).</li>
+                            <li><strong>Save Your Work:</strong> Click the <span class="ui bg-primary-600 text-white px-2 py-1 rounded shadow">Save Master Guide</span> button to download a brand new HTML file, or check individual cards and click <span class="ui bg-green-600 text-white px-2 py-1 rounded shadow">Export Custom Field Guide</span> to generate a focused hand-out.</li>
+                            <li><strong>Zoom Any Image:</strong> On desktop or mobile, tap or click any diagram or animation in the guide to view it full-screen. Tap the image to toggle 100% native resolution, or tap the backdrop / press <kbd>Esc</kbd> to close.</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Floating Edit Mode Formatting Toolbar -->
+    <div id="format-toolbar" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-full shadow-2xl flex flex-wrap justify-center items-center gap-x-2 gap-y-1 z-50 transition-all duration-300 w-[95%] sm:w-auto translate-y-20 opacity-0 hidden">
+        <span class="text-xs font-bold text-slate-400 mr-2 hidden sm:inline">Format:</span>
+        <button onclick="execCmd('bold')" class="px-2 py-1 hover:bg-slate-700 rounded font-bold" title="Bold">B</button>
+        <button onclick="execCmd('italic')" class="px-2 py-1 hover:bg-slate-700 rounded italic" title="Italic">I</button>
+        <button onclick="execCmd('insertUnorderedList')" class="px-2 py-1 hover:bg-slate-700 rounded text-sm" title="Bullet List">&bull; List</button>
+        <div class="w-px h-4 bg-slate-700 mx-1"></div>
+        <button onclick="wrapTag('val')" class="px-2 py-1 hover:bg-slate-700 rounded text-xs" title="Highlight Value"><span class="val pointer-events-none">Value</span></button>
+        <button onclick="wrapTag('ui')" class="px-2 py-1 hover:bg-slate-700 rounded text-xs" title="Bold UI Element"><span class="ui pointer-events-none text-white">UI Element</span></button>
+        <button onclick="wrapTag('kbd')" class="px-2 py-1 hover:bg-slate-700 rounded text-xs" title="Keyboard Key"><kbd class="pointer-events-none">Key</kbd></button>
+        <div class="w-px h-4 bg-slate-700 mx-1 hidden sm:block"></div>
+        <span class="text-[10px] text-slate-400 mr-1 uppercase tracking-wider font-bold hidden sm:inline">Step:</span>
+        <button onclick="addListItem()" class="px-2 py-1 bg-green-600 hover:bg-green-500 rounded text-xs font-bold shadow" title="Add Step">+ Step</button>
+        <button onclick="moveListItem(-1)" class="px-2 py-1 bg-slate-600 hover:bg-slate-500 rounded text-xs shadow" title="Move Step Up">&uarr;</button>
+        <button onclick="moveListItem(1)" class="px-2 py-1 bg-slate-600 hover:bg-slate-500 rounded text-xs shadow" title="Move Step Down">&darr;</button>
+        <button onclick="deleteListItem()" class="px-2 py-1 bg-red-600 hover:bg-red-500 rounded text-xs shadow" title="Delete Step">Del</button>
+    </div>
+
+    <!-- Fullscreen Image Lightbox Overlay -->
+    <div id="image-lightbox" onclick="closeImageLightbox()" class="fixed inset-0 bg-slate-950/92 backdrop-blur-sm z-50 hidden flex-col items-center justify-center p-3 sm:p-6 select-none overflow-auto">
+        <div class="fixed top-4 right-4 z-[55] flex items-center gap-2" onclick="event.stopPropagation()">
+            <button id="lightbox-zoom-btn" type="button" onclick="toggleLightboxZoom(event)" class="bg-slate-800/95 hover:bg-primary-600 text-white text-xs font-bold px-3.5 py-2 rounded-full border border-slate-600 shadow-lg transition">Zoom 100%</button>
+            <button type="button" onclick="closeImageLightbox()" class="bg-slate-800/95 hover:bg-red-600 text-white text-xs font-bold px-3.5 py-2 rounded-full border border-slate-600 shadow-lg transition">Close &times;</button>
+        </div>
+        <div id="lightbox-scroll-wrap" class="max-w-full max-h-[84vh] overflow-auto flex items-center justify-center p-2">
+            <img id="lightbox-img" src="" alt="Expanded Procedure View" onclick="toggleLightboxZoom(event)" class="max-w-[94vw] max-h-[80vh] object-contain rounded-xl shadow-2xl border-2 border-slate-700 cursor-zoom-in">
+        </div>
+        <div class="mt-3 flex flex-col items-center gap-1.5 text-center max-w-2xl px-4">
+            <p id="lightbox-caption" class="text-xs sm:text-sm font-semibold text-white tracking-wide"></p>
+            <span class="text-[10px] font-bold uppercase tracking-widest text-slate-300 bg-slate-900/90 px-4 py-1 rounded-full border border-slate-700 shadow">Tap image to toggle 100% zoom &bull; Tap backdrop or press Esc to close</span>
+        </div>
+    </div>
+
+    <!-- Custom Non-Blocking Dialog Modal (Replaces alert / confirm / prompt) -->
+    <div id="app-dialog" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200" onclick="event.stopPropagation()">
+            <div class="bg-primary-600 text-white px-5 py-3.5 border-b-2 border-primary-500 flex items-center justify-between">
+                <h3 id="app-dialog-title" class="text-base font-bold tracking-tight">Notice</h3>
+            </div>
+            <div class="p-5 space-y-4">
+                <p id="app-dialog-message" class="text-sm text-slate-700 leading-relaxed"></p>
+                <input id="app-dialog-input" type="password" placeholder="Enter password..." class="hidden w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-600">
+            </div>
+            <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+                <button id="app-dialog-cancel" type="button" class="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-200 hover:bg-slate-300 rounded-lg transition">Cancel</button>
+                <button id="app-dialog-confirm" type="button" class="px-4 py-2 text-xs font-bold text-white bg-primary-600 hover:bg-primary-700 rounded-lg shadow transition">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="app-toast" class="fixed top-5 right-5 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl border-l-4 border-primary-500 z-[70] hidden items-center gap-2 transition-all">
+        <span id="app-toast-text"></span>
+    </div>
+
+    <!-- REQUIRED JAVASCRIPT -->
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            initEditTools();
+            initDialogListeners();
+        });
+
+        // CUSTOM NON-BLOCKING DIALOG & TOAST SYSTEM
+        let dialogCallback = null;
+        let toastTimer = null;
+
+        function showToast(message) {
+            const toast = document.getElementById('app-toast');
+            const text = document.getElementById('app-toast-text');
+            if (!toast || !text) return;
+            text.textContent = message;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function openDialog({ title = 'Notice', message = '', mode = 'alert', onConfirm = null }) {
+            const modal = document.getElementById('app-dialog');
+            const titleEl = document.getElementById('app-dialog-title');
+            const msgEl = document.getElementById('app-dialog-message');
+            const inputEl = document.getElementById('app-dialog-input');
+            const cancelBtn = document.getElementById('app-dialog-cancel');
+            const confirmBtn = document.getElementById('app-dialog-confirm');
+
+            if (!modal || !titleEl || !msgEl || !inputEl || !cancelBtn || !confirmBtn) return;
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            dialogCallback = onConfirm;
+
+            if (mode === 'prompt') {
+                inputEl.value = '';
+                inputEl.classList.remove('hidden');
+                cancelBtn.classList.remove('hidden');
+                confirmBtn.textContent = 'Submit';
+            } else if (mode === 'confirm') {
+                inputEl.classList.add('hidden');
+                cancelBtn.classList.remove('hidden');
+                confirmBtn.textContent = 'Confirm';
+            } else {
+                inputEl.classList.add('hidden');
+                cancelBtn.classList.add('hidden');
+                confirmBtn.textContent = 'OK';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            if (mode === 'prompt') setTimeout(() => inputEl.focus(), 50);
+        }
+
+        function closeDialog() {
+            const modal = document.getElementById('app-dialog');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            dialogCallback = null;
+        }
+
+        function initDialogListeners() {
+            const modal = document.getElementById('app-dialog');
+            const cancelBtn = document.getElementById('app-dialog-cancel');
+            const confirmBtn = document.getElementById('app-dialog-confirm');
+            const inputEl = document.getElementById('app-dialog-input');
+
+            if (modal) modal.addEventListener('click', closeDialog);
+            if (cancelBtn) cancelBtn.addEventListener('click', closeDialog);
+            if (confirmBtn) {
+                confirmBtn.addEventListener('click', function() {
+                    const val = inputEl ? inputEl.value : '';
+                    const cb = dialogCallback;
+                    closeDialog();
+                    if (cb) cb(val);
+                });
+            }
+            if (inputEl && confirmBtn) {
+                inputEl.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') confirmBtn.click();
+                });
+            }
+        }
+
+        // UNIVERSAL IMAGE & VIDEO FALLBACK HANDLER (Preserves .gif extensions safely)
+        window.addEventListener('error', function(e) {
+            const target = e.target;
+            if (target && target.tagName === 'IMG' && target.id !== 'lightbox-img') {
+                const src = target.getAttribute('src');
+                if (!src || !/\.(jpg|jpeg|png)$/i.test(src)) return;
+                const exts = ['.JPG', '.jpg', '.jpeg', '.JPEG', '.png', '.PNG'];
+                const step = parseInt(target.dataset.extStep || '0', 10);
+                if (step < exts.length) {
+                    const base = src.replace(/\.(jpg|jpeg|png)$/i, '');
+                    target.dataset.extStep = String(step + 1);
+                    target.src = base + exts[step];
+                }
+            } else if (target && target.tagName === 'VIDEO' && target.dataset.candidates) {
+                const list = target.dataset.candidates.split('|');
+                const step = parseInt(target.dataset.vidStep || '0', 10) + 1;
+                if (step < list.length) {
+                    target.dataset.vidStep = String(step);
+                    target.src = list[step];
+                    target.load();
+                    if (target.closest('.tab-content.active')) {
+                        target.muted = true;
+                        target.play().catch(() => {});
+                    }
+                }
+            }
+        }, true);
+
+        // UNIVERSAL IMAGE CLICK-TO-EXPAND LIGHTBOX
+        document.addEventListener('click', function(e) {
+            const clickedImg = e.target.closest('main .tab-content img');
+            if (clickedImg && !clickedImg.closest('.is-editing')) {
+                const lightbox = document.getElementById('image-lightbox');
+                const lightboxImg = document.getElementById('lightbox-img');
+                const lightboxCaption = document.getElementById('lightbox-caption');
+                const zoomBtn = document.getElementById('lightbox-zoom-btn');
+                if (lightbox && lightboxImg) {
+                    lightboxImg.src = clickedImg.getAttribute('src');
+                    const altText = clickedImg.getAttribute('alt') || 'Expanded Diagram View';
+                    lightboxImg.alt = altText;
+                    lightboxImg.classList.remove('zoomed-native');
+                    if (lightboxCaption) lightboxCaption.textContent = altText;
+                    if (zoomBtn) zoomBtn.textContent = 'Zoom 100%';
+                    lightbox.classList.remove('hidden');
+                    lightbox.classList.add('flex');
+                }
+            }
+        });
+
+        function toggleLightboxZoom(e) {
+            if (e) e.stopPropagation();
+            const lightboxImg = document.getElementById('lightbox-img');
+            const zoomBtn = document.getElementById('lightbox-zoom-btn');
+            if (!lightboxImg) return;
+            const isZoomed = lightboxImg.classList.toggle('zoomed-native');
+            if (zoomBtn) zoomBtn.textContent = isZoomed ? 'Fit Screen' : 'Zoom 100%';
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeImageLightbox();
+                closeDialog();
+            }
+        });
+
+        function closeImageLightbox() {
+            const lightbox = document.getElementById('image-lightbox');
+            if (lightbox && !lightbox.classList.contains('hidden')) {
+                lightbox.classList.add('hidden');
+                lightbox.classList.remove('flex');
+                const lightboxImg = document.getElementById('lightbox-img');
+                if (lightboxImg) {
+                    lightboxImg.src = '';
+                    lightboxImg.classList.remove('zoomed-native');
+                }
+            }
+        }
+
+        // PASTE INTERCEPTOR: Prevents junk HTML from being injected when pasting into editable cards
+        document.addEventListener('paste', function(e) {
+            if (e.target.closest('[contenteditable="true"]')) {
+                e.preventDefault();
+                const text = (e.originalEvent || e).clipboardData.getData('text/plain');
+                document.execCommand('insertText', false, text);
+            }
+        });
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.toggle('-translate-x-full');
+            if (backdrop) backdrop.classList.toggle('hidden');
+        }
+
+        function switchTab(tabId) {
+            const targetTab = document.getElementById(tabId);
+            if (!targetTab) return;
+
+            document.querySelectorAll('video.procedure-video').forEach(vid => {
+                try { vid.pause(); } catch(e) {}
+            });
+
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.querySelectorAll('.chapter-link').forEach(link => link.classList.remove('active-chapter'));
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('bg-primary-600', 'text-white', 'shadow-md', 'bg-slate-950');
+                link.classList.add('text-slate-400');
+                if (link.innerText.includes("Tutorial")) {
+                    link.classList.remove('text-slate-400');
+                    link.classList.add('text-primary-300', 'bg-slate-950');
+                }
+            });
+
+            targetTab.classList.add('active');
+
+            targetTab.querySelectorAll('video.procedure-video').forEach(vid => {
+                try {
+                    vid.muted = true;
+                    vid.currentTime = 0;
+                    vid.play().catch(() => {});
+                } catch(e) {}
+            });
+
+            const clickedBtn = document.querySelector(`button[onclick="switchTab('${tabId}')"]`);
+            if (clickedBtn) {
+                if (tabId === 'tab-tutorial') {
+                    clickedBtn.classList.replace('text-primary-300', 'text-white');
+                    clickedBtn.classList.replace('bg-slate-950', 'bg-primary-600');
+                } else {
+                    clickedBtn.classList.remove('text-slate-400');
+                    clickedBtn.classList.add('bg-primary-600', 'text-white', 'shadow-md');
+                }
+            }
+
+            const mainEl = document.querySelector('main');
+            if (mainEl) mainEl.scrollTop = 0;
+
+            if (window.innerWidth < 768) {
+                const sidebar = document.getElementById('sidebar');
+                const backdrop = document.getElementById('sidebarBackdrop');
+                if (sidebar && !sidebar.classList.contains('-translate-x-full')) {
+                    sidebar.classList.add('-translate-x-full');
+                    if (backdrop) backdrop.classList.add('hidden');
+                }
+            }
+        }
+
+        function goToSection(e, tabId, sectionId) {
+            if (e) e.preventDefault();
+            switchTab(tabId);
+            document.querySelectorAll('.chapter-link').forEach(link => link.classList.remove('active-chapter'));
+            const activeLink = document.querySelector(`.chapter-link[href="#${sectionId}"]`);
+            if (activeLink) activeLink.classList.add('active-chapter');
+            setTimeout(() => {
+                const el = document.getElementById(sectionId);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 50);
+        }
+
+        function toggleGlobalEditMode() {
+            document.body.classList.toggle('edit-mode');
+            const isEdit = document.body.classList.contains('edit-mode');
+            const btn = document.getElementById('editModeToggle');
+            const dlBtn = document.getElementById('downloadGuideBtn');
+            const expBtn = document.getElementById('exportFieldGuideBtn');
+            const toolbar = document.getElementById('format-toolbar');
+            if (isEdit) {
+                btn.innerHTML = 'Disable Edit Mode';
+                btn.classList.replace('bg-slate-700', 'bg-red-600');
+                btn.classList.replace('hover:bg-slate-600', 'hover:bg-red-500');
+                dlBtn.classList.remove('hidden');
+                dlBtn.classList.add('flex');
+                expBtn.classList.remove('hidden');
+                expBtn.classList.add('flex');
+                toolbar.classList.remove('hidden');
+                document.querySelectorAll('.field-guide-cb').forEach(cb => cb.checked = false);
+            } else {
+                btn.innerHTML = 'Enable Edit Mode';
+                btn.classList.replace('bg-red-600', 'bg-slate-700');
+                btn.classList.replace('hover:bg-red-500', 'hover:bg-slate-600');
+                dlBtn.classList.add('hidden');
+                dlBtn.classList.remove('flex');
+                expBtn.classList.add('hidden');
+                expBtn.classList.remove('flex');
+                const activityTable = document.getElementById('activity-table-body');
+                if (activityTable && activityTable.classList.contains('is-editing-log')) {
+                    activityTable.classList.remove('is-editing-log');
+                    activityTable.querySelectorAll('td[contenteditable]').forEach(td => {
+                        td.removeAttribute('contenteditable');
+                        td.classList.remove('bg-white', 'shadow-inner', 'ring-1', 'ring-slate-300', 'rounded-md', 'outline-none');
+                    });
+                }
+                toolbar.classList.remove('translate-y-0', 'opacity-100');
+                toolbar.classList.add('translate-y-20', 'opacity-0');
+                setTimeout(() => toolbar.classList.add('hidden'), 300);
+                document.querySelectorAll('.is-editing').forEach(el => toggleEditCard(el.querySelector('.edit-btn')));
+            }
+        }
+
+        function initEditTools() {
+            document.querySelectorAll('.tab-content .step-card').forEach(card => {
+                card.classList.add('relative');
+                if (card.querySelector('.edit-tools')) return;
+                if (card.classList.contains('bg-white')) {
+                    const ht = card.querySelector('h3'); if (ht) ht.classList.add('editable-title');
+                    const b = card.querySelector('.p-6'); if (b) b.classList.add('editable-body');
+                    const ns = card.querySelector('.opacity-50'); if (ns) ns.classList.add('editable-num');
+                } else {
+                    const ht = card.querySelector('h4'); if (ht) ht.classList.add('editable-title');
+                    const b = card.querySelector('.text-sm'); if (b) b.classList.add('editable-body');
+                }
+                let toolsHTML = `<div class="space-x-1 flex"><button onclick="moveCard(this, -1)" class="bg-slate-700 text-white px-2 py-1 rounded text-xs shadow hover:bg-slate-600">&uarr;</button><button onclick="moveCard(this, 1)" class="bg-slate-700 text-white px-2 py-1 rounded text-xs shadow hover:bg-slate-600">&darr;</button><button onclick="toggleEditCard(this)" class="bg-blue-600 text-white px-2 py-1 rounded text-xs shadow edit-btn hover:bg-blue-500">Edit</button><button onclick="deleteCard(this)" class="bg-red-600 text-white px-2 py-1 rounded text-xs shadow hover:bg-red-500">Delete</button></div>`;
+                if (card.querySelector('.editable-title')) toolsHTML = `<label class="flex items-center space-x-1 text-xs text-white bg-slate-800 px-2 py-1 rounded shadow cursor-pointer hover:bg-slate-700 mr-2 border border-slate-600"><input type="checkbox" class="field-guide-cb w-3 h-3 cursor-pointer"><span>Include in Field Guide</span></label>` + toolsHTML;
+                const tools = document.createElement('div');
+                tools.className = 'edit-tools injected-tool absolute top-3 right-4 z-20 flex items-center';
+                tools.innerHTML = toolsHTML;
+                card.insertBefore(tools, card.firstChild);
+            });
+            document.querySelectorAll('.tab-content:not(#tab-tutorial):not(#tab-activity)').forEach(tab => {
+                if (tab.querySelector('.add-btns-container')) return;
+                const btnContainer = document.createElement('div');
+                btnContainer.className = 'injected-tool flex flex-wrap gap-4 mt-6 add-btns-container';
+                btnContainer.innerHTML = `
+                    <button class="flex-1 min-w-[120px] py-3 border-2 border-dashed border-slate-400 text-slate-500 rounded-xl hover:bg-slate-200 hover:text-slate-800 transition font-bold text-xs" onclick="addNewStep(this.closest('.tab-content'))">+ Step Card</button>
+                    <button class="flex-1 min-w-[120px] py-3 border-2 border-dashed border-primary-300 text-primary-600 rounded-xl hover:bg-primary-50 hover:text-primary-800 transition font-bold text-xs" onclick="addInfoBlock(this.closest('.tab-content'))">+ Info Box</button>
+                    <button class="flex-1 min-w-[120px] py-3 border-2 border-dashed border-slate-300 text-slate-600 rounded-xl hover:bg-slate-100 hover:text-slate-800 transition font-bold text-xs" onclick="addNoteBlock(this.closest('.tab-content'))">+ Note Box</button>
+                    <button class="flex-1 min-w-[120px] py-3 border-2 border-dashed border-red-300 text-red-500 rounded-xl hover:bg-red-50 hover:text-red-800 transition font-bold text-xs" onclick="addWarningBlock(this.closest('.tab-content'))">+ Warning Box</button>
+                `;
+                tab.appendChild(btnContainer);
+            });
+        }
+
+        function toggleEditCard(btn) {
+            const card = btn.closest('.step-card');
+            const title = card.querySelector('.editable-title');
+            const body = card.querySelector('.editable-body');
+            const num = card.querySelector('.editable-num');
+            const isEditing = card.classList.toggle('is-editing');
+            const toolbar = document.getElementById('format-toolbar');
+            if (isEditing) {
+                btn.innerText = 'Save';
+                btn.classList.replace('bg-blue-600', 'bg-green-600');
+                btn.classList.replace('hover:bg-blue-500', 'hover:bg-green-500');
+                if (title) title.contentEditable = "true";
+                if (body) body.contentEditable = "true";
+                if (num) num.contentEditable = "true";
+                toolbar.classList.remove('translate-y-20', 'opacity-0');
+                toolbar.classList.add('translate-y-0', 'opacity-100');
+            } else {
+                btn.innerText = 'Edit';
+                btn.classList.replace('bg-green-600', 'bg-blue-600');
+                btn.classList.replace('hover:bg-green-500', 'hover:bg-blue-500');
+                if (title) title.contentEditable = "false";
+                if (body) body.contentEditable = "false";
+                if (num) num.contentEditable = "false";
+                if (document.querySelectorAll('.is-editing').length === 0 && !document.querySelector('.is-editing-log')) {
+                    toolbar.classList.remove('translate-y-0', 'opacity-100');
+                    toolbar.classList.add('translate-y-20', 'opacity-0');
+                }
+            }
+        }
+
+        function getSelectedLI() {
+            const sel = window.getSelection();
+            if (sel.rangeCount > 0) {
+                let node = sel.anchorNode;
+                if (node.nodeType === 3) node = node.parentNode;
+                return node.closest('li');
+            }
+            return null;
+        }
+
+        function addListItem() {
+            const li = getSelectedLI();
+            if (li) {
+                const newLi = document.createElement('li');
+                newLi.innerHTML = "New step...";
+                li.parentNode.insertBefore(newLi, li.nextSibling);
+            } else {
+                showToast("Click inside an existing list first.");
+            }
+        }
+
+        function moveListItem(direction) {
+            const li = getSelectedLI();
+            if (li) {
+                if (direction === -1 && li.previousElementSibling) {
+                    li.parentNode.insertBefore(li, li.previousElementSibling);
+                } else if (direction === 1 && li.nextElementSibling) {
+                    li.parentNode.insertBefore(li.nextElementSibling, li);
+                }
+            }
+        }
+
+        function deleteListItem() {
+            const li = getSelectedLI();
+            if (!li) {
+                showToast("Click inside a list item first.");
+                return;
+            }
+            openDialog({
+                title: 'Delete Step',
+                message: 'Are you sure you want to delete this list step?',
+                mode: 'confirm',
+                onConfirm: () => li.remove()
+            });
+        }
+
+        function moveCard(btn, direction) {
+            const card = btn.closest('.step-card');
+            if (!card) return;
+            if (direction === -1) {
+                const prev = card.previousElementSibling;
+                if (prev && prev.classList.contains('step-card')) {
+                    card.parentNode.insertBefore(card, prev);
+                    card.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            } else {
+                const next = card.nextElementSibling;
+                if (next && next.classList.contains('step-card')) {
+                    card.parentNode.insertBefore(next, card);
+                    card.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+        }
+
+        function deleteCard(btn) {
+            const card = btn.closest('.step-card');
+            openDialog({
+                title: 'Delete Block',
+                message: 'Are you sure you want to delete this entire block?',
+                mode: 'confirm',
+                onConfirm: () => {
+                    card.remove();
+                    if (document.querySelectorAll('.is-editing').length === 0 && !document.querySelector('.is-editing-log')) {
+                        document.getElementById('format-toolbar').classList.add('translate-y-20', 'opacity-0');
+                        document.getElementById('format-toolbar').classList.remove('translate-y-0', 'opacity-100');
+                    }
+                }
+            });
+        }
+
+        // Element Generators
+        function addNewStep(tabElement) {
+            const stepHTML = `<div class="bg-white rounded-2xl shadow-md overflow-hidden mb-6 step-card relative"><div class="bg-primary-600 text-white p-4 flex items-center card-header"><span class="text-3xl font-black mr-4 opacity-50 editable-num">#</span><h3 class="text-lg font-bold editable-title flex-1">New Step</h3></div><div class="p-6 text-slate-600 space-y-4 editable-body"><ol class="list-decimal pl-5 space-y-2"><li>Task</li></ol></div></div>`;
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = stepHTML.trim();
+            const newCard = tempDiv.firstChild;
+            tabElement.insertBefore(newCard, tabElement.querySelector('.add-btns-container'));
+            initEditTools();
+            setTimeout(() => {
+                toggleEditCard(newCard.querySelector('.edit-btn'));
+                newCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function addInfoBlock(tabElement) {
+            const blockHTML = `<div class="callout-info shadow-sm mb-6 step-card relative"><div class="flex justify-between items-start mb-1.5"><h4 class="font-bold text-primary-600 text-sm uppercase tracking-wider flex items-center editable-title"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>Info</h4></div><div class="text-sm text-slate-700 leading-relaxed editable-body"><p>Details here...</p></div></div>`;
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = blockHTML.trim();
+            const newBlock = tempDiv.firstChild;
+            tabElement.insertBefore(newBlock, tabElement.querySelector('.add-btns-container'));
+            initEditTools();
+            setTimeout(() => {
+                toggleEditCard(newBlock.querySelector('.edit-btn'));
+                newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function addNoteBlock(tabElement) {
+            const blockHTML = `<div class="callout-note shadow-sm mb-6 step-card relative"><div class="flex justify-between items-start mb-1.5"><h4 class="font-bold text-slate-600 text-sm uppercase tracking-wider flex items-center editable-title"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>Note</h4></div><div class="text-sm text-slate-700 leading-relaxed editable-body"><p>General note here...</p></div></div>`;
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = blockHTML.trim();
+            const newBlock = tempDiv.firstChild;
+            tabElement.insertBefore(newBlock, tabElement.querySelector('.add-btns-container'));
+            initEditTools();
+            setTimeout(() => {
+                toggleEditCard(newBlock.querySelector('.edit-btn'));
+                newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function addWarningBlock(tabElement) {
+            const blockHTML = `<div class="callout-warn shadow-sm mb-6 step-card relative"><div class="flex justify-between items-start mb-1.5"><h4 class="font-bold text-red-700 text-sm uppercase tracking-wider flex items-center editable-title"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>Warning</h4></div><div class="text-sm text-red-950 leading-relaxed editable-body"><p>Details here...</p></div></div>`;
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = blockHTML.trim();
+            const newBlock = tempDiv.firstChild;
+            tabElement.insertBefore(newBlock, tabElement.querySelector('.add-btns-container'));
+            initEditTools();
+            setTimeout(() => {
+                toggleEditCard(newBlock.querySelector('.edit-btn'));
+                newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function addNoteBlock(tabElement) {
+            const blockHTML = `<div class="bg-slate-100 border border-slate-200 border-l-4 border-l-slate-500 p-5 rounded-lg shadow-sm mb-6 step-card relative"><div class="flex justify-between items-start mb-1"><h4 class="font-bold text-slate-800 flex items-center editable-title"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>Note</h4></div><div class="text-sm text-slate-700 editable-body"><p>General note here...</p></div></div>`;
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = blockHTML.trim();
+            const newBlock = tempDiv.firstChild;
+            tabElement.insertBefore(newBlock, tabElement.querySelector('.add-btns-container'));
+            initEditTools();
+            setTimeout(() => {
+                toggleEditCard(newBlock.querySelector('.edit-btn'));
+                newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function addWarningBlock(tabElement) {
+            const blockHTML = `<div class="bg-red-50 border border-red-200 border-l-4 border-l-red-600 p-5 rounded-lg shadow-sm mb-6 step-card relative"><div class="flex justify-between items-start mb-1"><h4 class="font-bold text-red-800 flex items-center editable-title"><svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>Warning</h4></div><div class="text-sm text-red-900 editable-body"><p>Details here...</p></div></div>`;
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = blockHTML.trim();
+            const newBlock = tempDiv.firstChild;
+            tabElement.insertBefore(newBlock, tabElement.querySelector('.add-btns-container'));
+            initEditTools();
+            setTimeout(() => {
+                toggleEditCard(newBlock.querySelector('.edit-btn'));
+                newBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function unlockActivityLog() {
+            openDialog({
+                title: 'Admin Authorization',
+                message: 'Enter Admin Password to unlock the Activity Log:',
+                mode: 'prompt',
+                onConfirm: (pwd) => {
+                    if (pwd === "Passme12") {
+                        const tbody = document.getElementById('activity-table-body');
+                        tbody.classList.add('is-editing-log');
+                        tbody.querySelectorAll('tr').forEach(tr => {
+                            if (tr.children.length >= 3) {
+                                tr.children[1].contentEditable = "true";
+                                tr.children[1].classList.add('bg-white', 'shadow-inner', 'ring-1', 'ring-slate-300', 'rounded-md', 'outline-none');
+                                tr.children[2].contentEditable = "true";
+                                tr.children[2].classList.add('bg-white', 'shadow-inner', 'ring-1', 'ring-slate-300', 'rounded-md', 'outline-none');
+                            }
+                        });
+                        document.getElementById('format-toolbar').classList.remove('hidden', 'translate-y-20', 'opacity-0');
+                        document.getElementById('format-toolbar').classList.add('translate-y-0', 'opacity-100');
+                        showToast("Activity Log unlocked.");
+                    } else {
+                        showToast("Incorrect Password.");
+                    }
+                }
+            });
+        }
+
+        function promptAdminActivity() {
+            openDialog({
+                title: 'Log Activity Entry',
+                message: 'Enter Admin Password to add a new Activity Log entry:',
+                mode: 'prompt',
+                onConfirm: (pwd) => {
+                    if (pwd === "Passme12") {
+                        const tbody = document.getElementById('activity-table-body');
+                        tbody.classList.add('is-editing-log');
+                        const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' });
+                        const tr = document.createElement('tr');
+                        tr.className = 'hover:bg-slate-50 transition-colors align-top';
+                        tr.innerHTML = `<td class="px-6 py-4 font-mono text-xs whitespace-nowrap pt-5">${date}</td><td class="px-6 py-4 font-bold text-primary-700 bg-white shadow-inner ring-1 ring-slate-300 rounded-md outline-none pt-5" contenteditable="true">Name</td><td class="px-6 py-4 activity-cell bg-white shadow-inner ring-1 ring-slate-300 rounded-md outline-none" contenteditable="true"><ul class="space-y-2"><li>Describe changes...</li></ul></td>`;
+                        tbody.insertBefore(tr, tbody.firstChild);
+                        document.getElementById('format-toolbar').classList.remove('hidden', 'translate-y-20', 'opacity-0');
+                        document.getElementById('format-toolbar').classList.add('translate-y-0', 'opacity-100');
+                        const dateSpan = document.getElementById('doc-date');
+                        if (dateSpan) dateSpan.innerText = date;
+                        showToast("New activity entry added.");
+                    } else {
+                        showToast("Incorrect Password.");
+                    }
+                }
+            });
+        }
+
+        function execCmd(command) { document.execCommand(command, false, null); }
+
+        function wrapTag(type) {
+            const selection = window.getSelection();
+            if (!selection.rangeCount || selection.isCollapsed) {
+                showToast("Highlight text first.");
+                return;
+            }
+            const range = selection.getRangeAt(0);
+            let node;
+            if (type === 'val') { node = document.createElement('span'); node.className = 'val'; }
+            else if (type === 'ui') { node = document.createElement('span'); node.className = 'ui'; }
+            else if (type === 'kbd') { node = document.createElement('kbd'); }
+            if (node) {
+                node.appendChild(range.extractContents());
+                range.insertNode(node);
+                selection.removeAllRanges();
+            }
+        }
+
+        function downloadGuide() {
+            closeImageLightbox();
+            closeDialog();
+            document.querySelectorAll('video.procedure-video').forEach(vid => { try { vid.pause(); } catch(e) {} });
+            document.querySelectorAll('.is-editing').forEach(card => toggleEditCard(card.querySelector('.edit-btn')));
+            const wasEditMode = document.body.classList.contains('edit-mode');
+            document.body.classList.remove('edit-mode');
+
+            // Clean up UI & rogue styles before export
+            document.querySelectorAll('.injected-tool').forEach(el => el.remove());
+            document.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+            document.querySelectorAll('[style]').forEach(el => el.removeAttribute('style'));
+
+            const activityTable = document.getElementById('activity-table-body');
+            if (activityTable) {
+                activityTable.classList.remove('is-editing-log');
+                activityTable.querySelectorAll('td[contenteditable]').forEach(td => {
+                    td.removeAttribute('contenteditable');
+                    td.classList.remove('bg-white', 'shadow-inner', 'ring-1', 'ring-slate-300', 'rounded-md', 'outline-none');
+                });
+            }
+            const dateSpan = document.getElementById('doc-date');
+            if (activityTable && dateSpan) {
+                const firstRowDate = activityTable.querySelector('tr td:first-child');
+                if (firstRowDate) { dateSpan.innerText = firstRowDate.innerText.trim(); }
+            }
+            document.querySelectorAll('input[type="text"]').forEach(input => { input.setAttribute('value', input.value); });
+
+            document.getElementById('format-toolbar').classList.add('hidden', 'translate-y-20', 'opacity-0');
+            document.getElementById('format-toolbar').classList.remove('translate-y-0', 'opacity-100');
+            document.getElementById('downloadGuideBtn').classList.add('hidden');
+            document.getElementById('downloadGuideBtn').classList.remove('flex');
+            document.getElementById('exportFieldGuideBtn').classList.add('hidden');
+            document.getElementById('exportFieldGuideBtn').classList.remove('flex');
+            const toast = document.getElementById('app-toast');
+            if (toast) { toast.classList.add('hidden'); toast.classList.remove('flex'); }
+
+            const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Master_Guide_Update_${new Date().toISOString().split('T')[0]}.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+            initEditTools();
+            if (wasEditMode) toggleGlobalEditMode();
+        }
+
+        function exportFieldGuide() {
+            closeImageLightbox();
+            closeDialog();
+            document.querySelectorAll('video.procedure-video').forEach(vid => { try { vid.pause(); } catch(e) {} });
+            document.querySelectorAll('.is-editing').forEach(card => toggleEditCard(card.querySelector('.edit-btn')));
+            let cardsSelected = 0;
+            document.querySelectorAll('.step-card').forEach(card => {
+                const cb = card.querySelector('.field-guide-cb');
+                if (cb && cb.checked) { card.setAttribute('data-export', 'true'); cardsSelected++; }
+                else { card.removeAttribute('data-export'); }
+            });
+            if (cardsSelected === 0) {
+                showToast("Select at least one step using 'Include in Field Guide'.");
+                return;
+            }
+            const cloneNode = document.documentElement.cloneNode(true);
+            cloneNode.querySelectorAll('.step-card').forEach(card => {
+                if (card.getAttribute('data-export') !== 'true') { card.remove(); }
+                else { card.removeAttribute('data-export'); }
+            });
+            cloneNode.querySelectorAll('.tab-content').forEach(tab => {
+                const id = tab.id;
+                if (id === 'tab-tutorial' || id === 'tab-activity' || tab.querySelectorAll('.step-card').length === 0) {
+                    tab.remove();
+                    const navBtn = cloneNode.querySelector(`button[onclick="switchTab('${id}')"]`);
+                    if (navBtn) navBtn.remove();
+                    const chapterList = cloneNode.querySelector(`[data-tab-chapters="${id}"]`);
+                    if (chapterList) chapterList.remove();
+                } else {
+                    const chapterList = cloneNode.querySelector(`[data-tab-chapters="${id}"]`);
+                    if (chapterList) {
+                        chapterList.querySelectorAll('li a').forEach(link => {
+                            const href = link.getAttribute('href') || '';
+                            if (href.startsWith('#') && !tab.querySelector(href)) {
+                                link.closest('li').remove();
+                            }
+                        });
+                    }
+                }
+            });
+            const remainingTabs = cloneNode.querySelectorAll('.tab-content');
+            const remainingNavs = cloneNode.querySelectorAll('.nav-link');
+            if (remainingTabs.length > 0 && remainingNavs.length > 0) {
+                remainingTabs.forEach(t => t.classList.remove('active'));
+                remainingNavs.forEach(n => { n.classList.remove('bg-primary-600', 'text-white', 'shadow-md', 'bg-slate-950'); n.classList.add('text-slate-400'); });
+                remainingNavs[0].classList.remove('text-slate-400');
+                remainingNavs[0].classList.add('bg-primary-600', 'text-white', 'shadow-md');
+                const firstOnClick = remainingNavs[0].getAttribute('onclick') || '';
+                const match = firstOnClick.match(/'([^']+)'/);
+                const firstTab = match ? cloneNode.querySelector('#' + match[1]) : remainingTabs[0];
+                if (firstTab) firstTab.classList.add('active');
+            }
+
+            // Clean up UI & rogue styles before export
+            cloneNode.querySelectorAll('.injected-tool, #format-toolbar, #editModeToggle, #downloadGuideBtn, #exportFieldGuideBtn').forEach(el => el.remove());
+            cloneNode.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+            cloneNode.querySelectorAll('[style]').forEach(el => el.removeAttribute('style'));
+            cloneNode.querySelector('body').classList.remove('edit-mode');
+            const cloneToast = cloneNode.querySelector('#app-toast');
+            if (cloneToast) { cloneToast.classList.add('hidden'); cloneToast.classList.remove('flex'); }
+
+            const title = cloneNode.querySelector('title'); if (title) title.innerText = "Custom Field Guide - TarusNC";
+            const mainHeader = cloneNode.querySelector('aside h1'); if (mainHeader) mainHeader.innerHTML = 'Field <span class="text-primary-500">Guide</span>';
+            const subHeader = cloneNode.querySelector('aside p'); if (subHeader) subHeader.innerHTML = "Custom Step Extraction<br>TarusNC";
+
+            const htmlContent = "<!DOCTYPE html>\n" + cloneNode.outerHTML;
+            const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Field_Guide_${new Date().toISOString().split('T')[0]}.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+            document.querySelectorAll('.field-guide-cb').forEach(cb => cb.checked = false);
+        }
+
+        function copyCode(btn) {
+            const preElement = btn.nextElementSibling;
+            const textToCopy = preElement.innerText;
+            const showCopied = () => {
+                const originalText = btn.innerText;
+                btn.innerText = 'Copied!';
+                btn.classList.replace('bg-slate-700', 'bg-green-600');
+                btn.classList.replace('text-slate-300', 'text-white');
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.classList.replace('bg-green-600', 'bg-slate-700');
+                    btn.classList.replace('text-white', 'text-slate-300');
+                }, 2000);
+            };
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = textToCopy;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showCopied();
+            } catch(e) {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(textToCopy).then(showCopied).catch(() => showToast('Copy failed.'));
+                } else {
+                    showToast('Copy failed.');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
